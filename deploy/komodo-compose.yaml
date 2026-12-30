@@ -1,0 +1,77 @@
+# Compose file for the Komodo Stack "slipledger". Run directory: deploy.
+#
+# No ports are published. Nginx Proxy Manager reaches the panel on private_net at
+# http://slipledger-web:3000. The API is on the internal networks only.
+#
+#   ocr-net      from the transaction-ocr stack, to read slips
+#   private_net  from the private-gateway stack, for the proxy
+#   waha         the network your WAHA container is on: set WAHA_NETWORK to
+#                its name (docker network ls)
+name: slipledger
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: slipledger
+      POSTGRES_DB: slipledger
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}"
+    volumes: ["postgres:/var/lib/postgresql/data"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U slipledger -d slipledger"]
+      interval: 5s
+      retries: 20
+
+  api:
+    image: slipledger-api:latest
+    build: ../api
+    pull_policy: build
+    container_name: slipledger-api
+    depends_on: { postgres: { condition: service_healthy } }
+    environment:
+      POSTGRES_URL: "postgres://slipledger:${POSTGRES_PASSWORD}@postgres:5432/slipledger?sslmode=disable"
+      PUBLIC_URL: "${PUBLIC_URL:?set PUBLIC_URL in .env}"
+      ADMIN_LOGIN: "${ADMIN_LOGIN:-}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
+      # The web container, and the reverse proxy behind it.
+      TRUSTED_PROXIES: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+      OCR_URL: "${OCR_URL:-http://transaction-ocr:8000}"
+      OCR_API_KEY: "${OCR_API_KEY:-}"
+      WAHA_URL: "${WAHA_URL:-}"
+      WAHA_API_KEY: "${WAHA_API_KEY:-}"
+      WAHA_SESSION: "${WAHA_SESSION:-default}"
+      WAHA_WEBHOOK_SECRET: "${WAHA_WEBHOOK_SECRET:-}"
+      WAHA_WEBHOOK_URL: "${WAHA_WEBHOOK_URL:-http://slipledger-api:8080/webhooks/waha}"
+      TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN:-}"
+      DISCORD_BOT_TOKEN: "${DISCORD_BOT_TOKEN:-}"
+      LLM_BASE_URL: "${LLM_BASE_URL:-}"
+      LLM_API_KEY: "${LLM_API_KEY:-}"
+      LLM_MODEL: "${LLM_MODEL:-}"
+      TZ: Asia/Jakarta
+    volumes: ["images:/data"]
+    networks: [default, ocr-net, waha]
+    mem_limit: 512m
+    restart: unless-stopped
+
+  web:
+    image: slipledger-web:latest
+    build: ../web
+    pull_policy: build
+    container_name: slipledger-web
+    depends_on: [api]
+    environment: { API_URL: "http://slipledger-api:8080" }
+    networks: [default, private_net]
+    mem_limit: 512m
+    restart: unless-stopped
+
+volumes:
+  postgres:
+  images:
+
+networks:
+  ocr-net: { external: true }
+  private_net: { external: true }
+  waha:
+    external: true
+    name: "${WAHA_NETWORK:?set WAHA_NETWORK to the network of your WAHA container}"

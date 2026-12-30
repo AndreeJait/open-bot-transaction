@@ -1,0 +1,49 @@
+# golangci-lint v2 config. Docs: https://golangci-lint.run/usage/configuration/
+version: "2"
+
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - depguard
+    - errorlint
+    - gocritic
+    - misspell
+    - nilerr
+    - noctx
+    - nolintlint
+    - revive
+    - unconvert
+    - unparam
+  settings:
+    # The dependency rule (docs/concepts/layout.md): the core imports only the
+    # standard library and other core packages. Adapters import the core,
+    # never the other way around. Keep this rule when you rename the module.
+    depguard:
+      rules:
+        core:
+          list-mode: strict
+          files:
+            - "**/internal/core/**"
+          allow:
+            - $gostd
+            - github.com/AndreeJait/open-bot-transaction/api/internal/core
+          deny:
+            - pkg: github.com/AndreeJait/open-bot-transaction/api/internal/adapter
+              desc: "the core must not import adapters; define a port in internal/core/service instead"
+  exclusions:
+    paths:
+      - api/gen
+      - internal/adapter/outbound/postgres/sqlcgen
+    presets:
+      - comments
+      - std-error-handling
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/AndreeJait/open-bot-transaction/api

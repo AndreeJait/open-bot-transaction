@@ -1,0 +1,31 @@
+# Komodo Stack for SlipLedger. Paste into a Resource Sync, or copy the values
+# into a new Stack. First create the [[...]] names as secret variables in
+# Komodo (Settings > Variables).
+[[stack]]
+name = "slipledger"
+description = "Money management from slips, receipts and chat"
+tags = ["finance"]
+
+[stack.config]
+server = "home"
+repo = "AndreeJait/open-bot-transaction"
+git_account = "AndreeJait"
+branch = "master"
+run_directory = "deploy"
+file_paths = ["komodo-compose.yaml"]
+run_build = true
+auto_pull = true
+environment = """
+PUBLIC_URL = https://CHANGE-ME
+POSTGRES_PASSWORD = [[SLIPLEDGER_POSTGRES_PASSWORD]]
+ADMIN_LOGIN = CHANGE-ME
+ADMIN_PASSWORD = [[SLIPLEDGER_ADMIN_PASSWORD]]
+OCR_API_KEY = [[OCRTX_API_KEY]]
+WAHA_NETWORK = CHANGE-ME
+WAHA_URL = http://CHANGE-ME:3000
+WAHA_SESSION = default
+WAHA_API_KEY = [[WAHA_API_KEY]]
+WAHA_WEBHOOK_SECRET = [[SLIPLEDGER_WEBHOOK_SECRET]]
+TELEGRAM_BOT_TOKEN = [[SLIPLEDGER_TELEGRAM_TOKEN]]
+DISCORD_BOT_TOKEN = [[SLIPLEDGER_DISCORD_TOKEN]]
+"""
