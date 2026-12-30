@@ -48,7 +48,7 @@ export function GoalsPart() {
   if (!data) return null;
   const list = data.items.filter(g => g.status !== "reached").slice(0, 2);
   return (
-    <section className="part"><div className="row between"><h2>{t("Target")}</h2><Link href="/target">{data.items.length ? t("Lihat semua target") : t("Buat target")}</Link></div>
+    <section className="part order-goals"><div className="row between"><h2>{t("Target")}</h2><Link href="/target">{data.items.length ? t("Lihat semua target") : t("Buat target")}</Link></div>
       {data.items.length === 0 && <p className="muted">{t("Menabung untuk sesuatu, misalnya liburan ke Jepang? Buat target dan lihat sudah berapa persen.")}</p>}
       {data.items.length > 0 && list.length === 0 && <p className="muted">{t("Semua target sudah tercapai.")}</p>}
       {list.map(g => <GoalNote key={g.id} goal={g} />)}

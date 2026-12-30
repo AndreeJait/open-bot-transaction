@@ -16,10 +16,10 @@ export default function Users() {
     <>
       <div className="row between"><div><h1>{t("Pengguna")}</h1><p className="muted">{t("Hanya admin yang bisa membuat akun.")}</p></div><button className="btn main" onClick={() => setEditing("new")}>{t("Tambah pengguna")}</button></div>
       {error && <Note tone="bad">{error.message}</Note>}
-      <div className="part scroll"><table>
+      <div className="part"><table className="list">
         <thead><tr><th>{t("Nama")}</th><th>{t("Email atau HP")}</th><th>{t("Peran")}</th><th>{t("Status")}</th><th><span className="sr">{t("Tindakan")}</span></th></tr></thead>
         <tbody>{data?.items.map(u => (
-          <tr key={u.id} className={u.active ? "" : "off"}><td>{u.name}</td><td>{u.email}{u.email && u.phone && <br />}{u.phone && `+${u.phone}`}</td><td>{u.is_admin ? t("Admin") : t("Pengguna")}</td><td>{u.active ? t("Aktif") : t("Nonaktif")}</td>
+          <tr key={u.id} className={u.active ? "" : "off"}><td>{u.name}</td><td data-label={t("Email atau HP")}><span>{u.email}{u.email && u.phone && <br />}{u.phone && `+${u.phone}`}</span></td><td data-label={t("Peran")}>{u.is_admin ? t("Admin") : t("Pengguna")}</td><td data-label={t("Status")}>{u.active ? t("Aktif") : t("Nonaktif")}</td>
             <td className="num"><button className="btn plain" onClick={() => setEditing(u)}>{t("Ubah")}</button><button className="btn plain" onClick={() => { setPassword(""); setResetting(u); }}>{t("Atur kata sandi")}</button></td></tr>))}</tbody>
       </table></div>
       {editing && <Editor value={editing} onClose={() => setEditing(null)} onSaved={async () => { await mutate(); reload(); }} />}

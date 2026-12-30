@@ -20,15 +20,15 @@ export default function Books() {
       <div className="row between"><div><h1>{t("Buku")}</h1><p className="muted">{t("Satu buku untuk satu orang atau satu toko. Admin mengatur anggotanya, tapi hanya anggota yang bisa melihat isinya.")}</p></div>
         <button className="btn main" onClick={() => setEditing("new")}>{t("Tambah buku")}</button></div>
       {(error || action.error) && <Note tone="bad">{action.error || error.message}</Note>}
-      <div className="part scroll"><table>
+      <div className="part"><table className="list">
         <thead><tr><th>{t("Nama")}</th><th>{t("Jenis")}</th><th className="num">{t("Slip per hari")}</th><th>{t("Anggota")}</th><th><span className="sr">{t("Tindakan")}</span></th></tr></thead>
         <tbody>{data?.items.map(w => {
           const others = users?.items.filter(u => !w.members?.includes(u.id)) ?? [];
-          return <tr key={w.id}><td data-color={w.color}><span aria-hidden="true" style={{ display: "inline-block", width: "1.6rem", height: "1rem", borderRadius: 2, marginRight: ".5rem", verticalAlign: "-2px", background: "linear-gradient(90deg, var(--utama), var(--lembar-2))" }} />{w.name}</td><td>{w.kind === "merchant" ? t("Toko / UMKM") : t("Pribadi")}</td><td className="num">{number(w.daily_doc_limit)}</td>
-            <td>{w.members?.map(id => <div key={id} className="row">{name(id)}<button className="btn plain danger" disabled={action.busy} aria-label={t("Keluarkan {0} dari {1}", name(id), w.name)}
+          return <tr key={w.id}><td data-color={w.color}><span aria-hidden="true" className="swatch" />{w.name}</td><td data-label={t("Jenis")}>{w.kind === "merchant" ? t("Toko / UMKM") : t("Pribadi")}</td><td className="num" data-label={t("Slip per hari")}>{number(w.daily_doc_limit)}</td>
+            <td data-label={t("Anggota")}><div>{w.members?.map(id => <div key={id} className="row">{name(id)}<button className="btn plain danger" disabled={action.busy} aria-label={t("Keluarkan {0} dari {1}", name(id), w.name)}
               onClick={() => action.run(async () => { await api("DELETE", `/admin/workspaces/${w.id}/members/${id}`); await saved(); })}>{t("Keluarkan")}</button></div>)}
               {others.length > 0 && <select aria-label={t("Tambah anggota {0}", w.name)} value="" onChange={e => action.run(async () => { await api("PUT", `/admin/workspaces/${w.id}/members/${e.target.value}`); await saved(); })}>
-                <option value="">{t("Tambah anggota…")}</option>{others.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</select>}</td>
+                <option value="">{t("Tambah anggota…")}</option>{others.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</select>}</div></td>
             <td className="num"><button className="btn plain" onClick={() => setEditing(w)}>{t("Ubah")}</button></td></tr>;
         })}</tbody>
       </table></div>

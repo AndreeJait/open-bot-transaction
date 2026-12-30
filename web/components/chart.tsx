@@ -41,13 +41,13 @@ export function Chart({ report }: { report: Report }) {
   const top = Math.max(...data.map(d => d.income)), low = Math.max(...data.map(d => d.expense));
   const step = nice(Math.max(top, low, 1) / 2);
   const up = Math.ceil(top / step) * step, down = Math.ceil(low / step) * step;
-  const left = 52, h = 220, y = (v: number) => 10 + (up - v) / (up + down) * (h - 10);
-  const slot = (width - left) / data.length, w = Math.min(24, Math.max(3, slot - 2));
+  const left = 52, h = width > 640 ? 300 : 220, y = (v: number) => 10 + (up - v) / (up + down) * (h - 10);
+  const slot = (width - left) / data.length, w = Math.min(28, Math.max(3, slot - 3));
   const ticks: number[] = [];
   for (let v = -down; v <= up; v += step) ticks.push(v);
   const every = Math.ceil(data.length / Math.floor((width - left) / 30));
   const bar = (x: number, v: number) => {
-    const a = y(0) + (v > 0 ? -1 : 1), b = y(v), r = Math.min(4, w / 2, Math.abs(b - a)), s = v > 0 ? 1 : -1;
+    const a = y(0) + (v > 0 ? -1 : 1), b = y(v), r = Math.min(8, w / 2, Math.abs(b - a)), s = v > 0 ? 1 : -1;
     return `M${x} ${a}V${b + s * r}Q${x} ${b} ${x + r} ${b}H${x + w - r}Q${x + w} ${b} ${x + w} ${b + s * r}V${a}Z`;
   };
   const d = at === null ? null : data[at];

@@ -58,7 +58,7 @@ export default function Documents() {
           <label className="check"><input type="checkbox" checked={all} onChange={e => setAll(e.target.checked)} />{t("Tampilkan yang sudah selesai")}</label>
           <ul className="slips">
             {docs.map(d => (
-              <li key={d.id} className={d.status}><button aria-current={d.id === current?.id ? "true" : undefined} onClick={() => { setOpen(d.id); if (matchMedia("(max-width: 1100px)").matches) requestAnimationFrame(() => document.querySelector(".slip")?.scrollIntoView()); }}>
+              <li key={d.id} className={d.status}><button aria-current={d.id === current?.id ? "true" : undefined} onClick={() => { setOpen(d.id); if (matchMedia("(max-width: 960px)").matches) requestAnimationFrame(() => document.querySelector(".slip")?.scrollIntoView()); }}>
                 <strong>{nameOf(d, t)}</strong><span className="angka">{d.suggested.expense.amount ? rupiah(d.suggested.expense.amount) : ""}</span>
                 <span className="small muted">{t(statusName[d.status])}, {waktu(d.created_at)}</span></button></li>
             ))}
@@ -92,7 +92,7 @@ function Slip({ doc: d, base, onChanged }: { doc: Doc; base: string; onChanged: 
     [t("Total"), d.total ? rupiah(d.total) : ""], [t("Referensi"), d.reference], [t("Tanggal di slip"), tanggal(d.date)], [t("Pesan"), d.caption], [t("Dikirim lewat"), sourceName[d.source] ?? d.source]];
   const item = (i: number, change: Partial<Item>) => setItems(items.map((x, k) => k === i ? { ...x, ...change } : x));
   return (
-    <article className="slip">
+    <article className="slip part">
       <a className="photo" href={`/api/v1${base}/${d.id}/image`} target="_blank" rel="noreferrer"><img src={`/api/v1${base}/${d.id}/image`} alt={t("Foto {0}", nameOf(d, t))} /></a>
       <div className="body">
         <div><h2>{nameOf(d, t)}</h2><p className="small muted">{t("{0}, kode {1}", t(statusName[d.status]), d.code)}</p></div>
@@ -113,8 +113,8 @@ function Slip({ doc: d, base, onChanged }: { doc: Doc; base: string; onChanged: 
             <div><strong>{t("Barang")}</strong>
               {items.length > 0 && <table className="items"><thead><tr><th>{t("Nama")}</th><th>{t("Jumlah")}</th><th>{t("Harga total")}</th><th><span className="sr">{t("Hapus")}</span></th></tr></thead><tbody>
                 {items.map((x, i) => <tr key={i}><td><input aria-label={t("Nama barang")} value={x.name} onChange={e => item(i, { name: e.target.value })} /></td>
-                  <td style={{ width: "5rem" }}><Money value={x.qty ?? 0} onChange={n => item(i, { qty: n || null })} /></td>
-                  <td style={{ width: "8rem" }}><Money value={x.price ?? 0} onChange={n => item(i, { price: n || null })} /></td>
+                  <td className="qty"><Money value={x.qty ?? 0} onChange={n => item(i, { qty: n || null })} /></td>
+                  <td className="price"><Money value={x.price ?? 0} onChange={n => item(i, { price: n || null })} /></td>
                   <td><button type="button" className="btn plain danger" aria-label={t("Hapus {0}", x.name)} onClick={() => setItems(items.filter((_, k) => k !== i))}>×</button></td></tr>)}</tbody></table>}
               <button type="button" className="btn plain" onClick={() => setItems([...items, { name: "", qty: 1, price: null }])}>{t("Tambah barang")}</button></div>
           </>}

@@ -26,22 +26,22 @@ export default function Bot() {
       <div className="row between"><div><h1>{t("Bot & whitelist")}</h1><p className="muted">{t("Bot hanya membalas kontak di daftar ini. Pesan dari yang lain didiamkan.")}</p></div>
         <button className="btn main" onClick={() => setEditing({ channel: "whatsapp", active: true })}>{t("Tambah kontak")}</button></div>
       {error && <Note tone="bad">{error.message}</Note>}
-      <section className="part scroll"><h2>{t("Kontak yang dibalas")}</h2><table>
+      <section className="part"><h2>{t("Kontak yang dibalas")}</h2><table className="list">
         <thead><tr><th>{t("Kontak")}</th><th>{t("Pengguna")}</th><th>{t("Buku aktif")}</th><th>{t("Terakhir")}</th><th><span className="sr">{t("Tindakan")}</span></th></tr></thead>
         <tbody>{contacts?.items.map(c => (
           <tr key={c.id} className={c.active ? "" : "off"}><td>{show(c.channel, c.handle)}<div className="small muted">{titles[c.channel]}{c.label && `, ${c.label}`}{!c.active && `, ${t("diblokir")}`}</div></td>
-            <td>{users?.items.find(u => u.id === c.user_id)?.name}</td><td>{books?.items.find(w => w.id === c.workspace_id)?.name}</td><td>{c.last_seen_at ? waktu(c.last_seen_at) : t("Belum pernah")}</td>
+            <td data-label={t("Pengguna")}>{users?.items.find(u => u.id === c.user_id)?.name}</td><td data-label={t("Buku aktif")}>{books?.items.find(w => w.id === c.workspace_id)?.name}</td><td data-label={t("Terakhir")}>{c.last_seen_at ? waktu(c.last_seen_at) : t("Belum pernah")}</td>
             <td className="num"><button className="btn plain" onClick={() => setEditing(c)}>{t("Ubah")}</button><button className="btn plain danger" onClick={() => setDeleting(c)}>{t("Hapus")}</button></td></tr>))}
           {contacts?.items.length === 0 && <tr><td colSpan={5}>{t("Belum ada kontak. Tambah nomor WhatsApp, atau username Telegram dan Discord.")}</td></tr>}</tbody>
       </table></section>
-      {!!unknown?.items.length && <section className="part scroll"><h2>{t("Mengirim pesan, tapi belum di daftar")}</h2><table>
+      {!!unknown?.items.length && <section className="part"><h2>{t("Mengirim pesan, tapi belum di daftar")}</h2><table className="list">
         <thead><tr><th>{t("Pengirim")}</th><th className="num">{t("Pesan")}</th><th>{t("Terakhir")}</th><th><span className="sr">{t("Tindakan")}</span></th></tr></thead>
         <tbody>{unknown.items.map(u => (
-          <tr key={u.channel + u.external_id}><td>{u.handle || show(u.channel, u.external_id)}<div className="small muted">{titles[u.channel]}{u.name && `, ${u.name}`}</div></td><td className="num">{u.messages}</td><td>{waktu(u.last_seen_at)}</td>
+          <tr key={u.channel + u.external_id}><td>{u.handle || show(u.channel, u.external_id)}<div className="small muted">{titles[u.channel]}{u.name && `, ${u.name}`}</div></td><td className="num" data-label={t("Pesan")}>{u.messages}</td><td data-label={t("Terakhir")}>{waktu(u.last_seen_at)}</td>
             <td className="num"><button className="btn plain" onClick={() => setEditing({ channel: u.channel, handle: u.external_id, label: u.name, active: true })}>{t("Izinkan")}</button>
               <button className="btn plain" onClick={async () => { await api("DELETE", `/admin/unknown-senders/${u.channel}/${encodeURIComponent(u.external_id)}`); await mutateUnknown(); }}>{t("Abaikan")}</button></td></tr>))}</tbody>
       </table></section>}
-      <section className="part scroll"><h2>{t("Koneksi")}</h2><table><tbody>{channels?.items.map(c => (
+      <section className="part"><h2>{t("Koneksi")}</h2><table className="list"><tbody>{channels?.items.map(c => (
         <tr key={c.name}><td><strong>{t(titles[c.name])}</strong></td><td>{!c.configured ? t("Belum diatur di server") : c.connected ? t("Tersambung") : t("Tidak tersambung")}{c.configured && !c.connected && c.detail && <div className="small muted">{c.detail}</div>}
           {c.connected && c.want_webhook && c.webhook !== c.want_webhook && <div className="small">{t("Pesan masuk belum diarahkan ke SlipLedger.")}</div>}</td>
           <td className="num">{c.connected && c.want_webhook && c.webhook !== c.want_webhook && <button className="btn" onClick={() => setWebhook(c)}>{t("Arahkan pesan ke sini")}</button>}</td></tr>))}</tbody></table></section>

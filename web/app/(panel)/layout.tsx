@@ -6,14 +6,14 @@ import useSWR, { SWRConfig, useSWRConfig } from "swr";
 import { api, ApiError, get, type Me, type Report } from "@/lib/api";
 import { EntryDialog } from "@/components/entry";
 import { Rosette } from "@/components/guilloche";
-import { GoalIcon, HomeIcon, ListIcon, PlusIcon, SlipIcon, SwapIcon, UserIcon } from "@/components/icons";
+import { BooksIcon, ChatIcon, GoalIcon, HomeIcon, ListIcon, PeopleIcon, PlusIcon, SlipIcon, SwapIcon, UserIcon } from "@/components/icons";
 import { showIn, useWords } from "@/components/lang";
 import { Note, Session } from "@/components/ui";
 
 const main = [["/", /*t*/ "Ringkasan", HomeIcon], ["/transaksi", /*t*/ "Transaksi", ListIcon], ["/dokumen", /*t*/ "Slip", SlipIcon], ["/akun", /*t*/ "Akun", UserIcon]] as const;
 // On phones the bar is full: goals are on the overview there.
 const rail = [...main.slice(0, 3), ["/target", /*t*/ "Target", GoalIcon] as const, main[3]];
-const admin = [["/admin/pengguna", /*t*/ "Pengguna"], ["/admin/buku", /*t*/ "Buku"], ["/admin/bot", /*t*/ "Bot & whitelist"]];
+const admin = [["/admin/pengguna", /*t*/ "Pengguna", PeopleIcon], ["/admin/buku", /*t*/ "Buku", BooksIcon], ["/admin/bot", /*t*/ "Bot & whitelist", ChatIcon]] as const;
 
 export default function Panel({ children }: { children: React.ReactNode }) {
   return <SWRConfig value={{ fetcher: get, keepPreviousData: true, shouldRetryOnError: false }}><Shell>{children}</Shell></SWRConfig>;
@@ -41,7 +41,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   const id = ws?.id;
   const changed = useCallback(() => { setVersion(v => v + 1); void refresh(k => typeof k === "string" && k.startsWith(`/workspaces/${id}`)); }, [refresh, id]);
 
-  if (!me) return <main className="page">{error && !expired ? <Note tone="bad">{error.message}</Note> : <p>{t("Membuka buku…")}</p>}</main>;
+  if (!me) return <main className="page" data-color="abu">{error && !expired ? <Note tone="bad">{error.message}</Note> : <p>{t("Membuka buku…")}</p>}</main>;
   const here = (href: string) => path === href ? "page" as const : undefined;
   const badge = !!report?.waiting && <span className="badge" aria-label={t("{0} menunggu", report.waiting)}>{report.waiting}</span>;
   const isAdmin = path.startsWith("/admin");
@@ -52,15 +52,15 @@ function Shell({ children }: { children: React.ReactNode }) {
         <div className="brand">SlipLedger</div>
         {ws && <div className="book" data-color={ws.color}>
           <Rosette seed={[seed, seed >> 3, seed >> 6]} />
-          <strong>{ws.name}</strong>
+          <span className="initial" aria-hidden="true">{[...ws.name][0]}</span><strong>{ws.name}</strong>
           <span>{ws.kind === "merchant" ? t("Buku toko") : t("Buku pribadi")}{me.workspaces.length > 1 && <><SwapIcon />{t("ganti")}</>}</span>
           {me.workspaces.length > 1 && <select aria-label={t("Ganti buku")} value={ws.id} onChange={e => { setChosen(e.target.value); try { localStorage.setItem("buku", e.target.value); } catch { /* storage is off */ } }}>
             {me.workspaces.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</select>}
         </div>}
-        {ws && <button className="btn main" data-color={ws.color} onClick={() => setAdding(true)}><PlusIcon />{t("Catat")}</button>}
+        {ws && <button className="btn main" data-color={ws.color} title={t("Catat")} onClick={() => setAdding(true)}><PlusIcon /><span>{t("Catat")}</span></button>}
         <nav aria-label={t("Menu")}>
-          {rail.map(([href, label, Icon]) => <Link key={href} href={href} aria-current={here(href)}><Icon />{t(label)}{href === "/dokumen" && badge}</Link>)}
-          {me.user.is_admin && <><p>{t("Admin")}</p>{admin.map(([href, label]) => <Link key={href} href={href} aria-current={here(href)}>{t(label)}</Link>)}</>}
+          {rail.map(([href, label, Icon]) => <Link key={href} href={href} title={t(label)} aria-current={here(href)}><Icon /><span>{t(label)}</span>{href === "/dokumen" && badge}</Link>)}
+          {me.user.is_admin && <><p>{t("Admin")}</p>{admin.map(([href, label, Icon], i) => <Link key={href} href={href} title={t(label)} className={i ? undefined : "first-admin"} aria-current={here(href)}><Icon /><span>{t(label)}</span></Link>)}</>}
         </nav>
       </header>
       <main className="page">
@@ -72,7 +72,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       </main>
       <nav className="tabs" aria-label={t("Menu utama")}>
         {main.slice(0, 2).map(([href, label, Icon]) => <Link key={href} href={href} aria-current={here(href)}><Icon />{t(label)}</Link>)}
-        <button data-color={ws?.color} onClick={() => ws && setAdding(true)}><PlusIcon />{t("Catat")}</button>
+        <button data-color={ws?.color} aria-label={t("Catat")} onClick={() => ws && setAdding(true)}><PlusIcon /></button>
         {main.slice(2).map(([href, label, Icon]) => <Link key={href} href={href} aria-current={here(href)}><Icon />{t(label)}{href === "/dokumen" && badge}</Link>)}
       </nav>
     </div>

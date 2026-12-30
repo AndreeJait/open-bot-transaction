@@ -53,6 +53,12 @@ export function Money({ value, onChange, big, required }: { value: number; onCha
     onChange={e => onChange(Number(e.target.value.replace(/\D/g, "").slice(0, 13)))} />;
 }
 
+/** An amount of the period with its direction. */
+export function Flow({ kind, amount }: { kind: Kind; amount: number }) {
+  const { t } = useWords();
+  return <div className="flow"><span className={kind === "income" ? "in" : "out"}>{kind === "income" ? <><InIcon />{t("Masuk")}</> : <><OutIcon />{t("Keluar")}</>}</span><p className="angka">{rupiah(amount)}</p></div>;
+}
+
 export function KindPick({ value, amounts, onChange }: { value: Kind | ""; amounts?: Record<Kind, number>; onChange: (k: Kind) => void }) {
   const { t } = useWords();
   return (

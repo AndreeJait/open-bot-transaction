@@ -4,7 +4,7 @@
 |---|---|
 | Version | 1.2 (WhatsApp through WAHA), describes what is built |
 | Date | 2026-12-30 |
-| Progress | Version 1: 100% built, 80% tested, 0% live. See [section 17](#17-progress-tracker) |
+| Progress | Version 1: 100% built, 90% tested, 15% live. See [section 17](#17-progress-tracker) |
 | Repository | [AndreeJait/open-bot-transaction](https://github.com/AndreeJait/open-bot-transaction) |
 | Stack | Go (go-corekit, go-hex-starter layout), Next.js 16, PostgreSQL 17, the `ocr-for-transaction` service |
 | Runs on | Self-hosted homeserver, Docker Compose, Komodo |
@@ -55,13 +55,13 @@ This solves a real problem. Someone with a shop and a personal wallet can record
 
 | Element | What it is | Why |
 |---|---|---|
-| **The sheet** | The summary of a period, shaped like a banknote with its figures in the corners: book and period, income, expense, and what is left in large numerals | It is the first thing people see and answers the main question |
+| **The sheet** | The summary of a period, printed in the deep ink of the book's color: book and period, what is left in large numerals, and income and expense below it | It is the first thing people see and answers the main question |
 | **The engraving** | Fine interlaced lines (guilloche) around the sheet. The period's income, expense and entry count set the shape | The same period always has the same pattern; another month or book looks different. It is drawn by math, with no artwork from real notes |
 | **The book tile** | A small solid note with the book's name and its own pattern, at the top of every screen | Shows the active book and switches it |
 | **The torn slip** | An uploaded image sits on white paper with a torn lower edge | Separates what was printed from what will be recorded |
 | **The unprinted note** | A target is a blank note that is printed from the left as money comes in, with marks on its edge for where the plan is today | Shows how far it is and how far it should be, at one glance |
 
-The boldness stays in these five. Everything else is quiet: content lies directly on the tinted paper, separated by thin lines instead of cards and shadows.
+The boldness stays in these five. Everything else is quiet: white panels on a ground tinted in the book's color, without shadows. Only the phone's floating bar has one.
 
 ### 2.3 Color
 
@@ -72,9 +72,9 @@ The boldness stays in these five. Everything else is quiet: content lies directl
 | `--tinta` | `#0c2b52` | `#321a57` | `#47260f` | `#313a0b` | `#1f2a31` | Text, strong lines |
 | `--utama` | `#1c5aa6` | `#6b3fa8` | `#95531f` | `#64731a` | `#4a5d69` | Buttons, links, focus, engraving |
 | `--utama-gelap` | `#13427d` | `#4f2b82` | `#713c12` | `#4a560f` | `#35444e` | Hover, start of the book tile |
-| `--lembar` | `#cfe2f5` | `#e2d5f3` | `#efd6bd` | `#e0e7b9` | `#d6dfe4` | Left side of the sheet, selection |
-| `--lembar-2` | `#c9ece6` | `#f6d3e4` | `#f6dfa9` | `#f4e6a4` | `#dfe0ea` | Right side of the sheet |
-| `--kertas` | `#f3f8fd` | `#f9f6fd` | `#fcf7f2` | `#f9fbef` | `#f6f8f9` | Page |
+| `--lembar` | `#cfe2f5` | `#e2d5f3` | `#efd6bd` | `#e0e7b9` | `#d6dfe4` | Left side of a target's print, hover |
+| `--lembar-2` | `#c9ece6` | `#f6d3e4` | `#f6dfa9` | `#f4e6a4` | `#dfe0ea` | Right side of a target's print |
+| `--kertas` | `#f3f8fd` | `#f9f6fd` | `#fcf7f2` | `#f9fbef` | `#f6f8f9` | Rows inside a panel |
 | `--garis` | `#c3d6ea` | `#d8cae9` | `#e4cdb8` | `#d1d9ab` | `#cad4da` | Thin lines |
 | `--redup` | `#48617f` | `#655380` | `#785a44` | `#5f6741` | `#56656f` | Secondary text |
 | In chat | 🟦 | 🟪 | 🟫 | 🟨 | | |
@@ -87,7 +87,7 @@ The boldness stays in these five. Everything else is quiet: content lies directl
 | Expense | `#b3202f` | `#b3202f` | Up arrow or `−`, and below zero in charts |
 | Needs an answer | `#ffe27a` | `#4a3a00` | Words |
 
-The two-tone shift from `--lembar` to `--lembar-2` appears only on the sheet, the login page and the color picker. It copies how a note's ink changes across the paper.
+Two more are made from these: `--alas`, the ground of the page (42% `--lembar` in `--kertas`), and `--tinta-uang`, the deep ink from `--tinta` to `--utama`. The ink appears only on the sheet, the book tile and the login page. The two-tone shift from `--lembar` to `--lembar-2` is for targets and the color picker.
 
 ### 2.4 Type
 
@@ -95,18 +95,23 @@ One family, **Mona Sans** (variable, open license, served from the app itself), 
 
 | Role | Width | Weight | Size |
 |---|---|---|---|
-| The period's result | 125% | 800 | 36 to 68 px |
-| Headings | 118% | 680 to 700 | 18 and 26 px |
-| Figures (`.angka`) | 112% | 420 to 720 | As the text around them |
+| The period's result | 106% | 560 | 40 to 84 px, smaller for long amounts |
+| Headings | 106% | 620 | 17, 19 and 24 to 32 px |
+| Figures (`.angka`) | 106% | 420 to 620 | As the text around them |
 | Text and controls | 100% | 420 to 620 | 16 px; secondary 14 px |
+| Phone tab labels, and entries on very small phones | 84% to 92% | 560 | 13 px, 16 px |
 
 Digits all have the same width, so amounts line up. Only tab labels (13 px) and chart axes (12 px) are smaller than 14 px.
 
 ### 2.5 Shape, space and motion
 
-- Notes have 4 to 6 px corners, controls 8 px, dialogs 10 px, period buttons are fully round. Different things have different corners.
+- The sheet has 28 px corners, panels 22 px, rows and targets 14 to 18 px, fields 12 px. Buttons, filters and category labels are fully round. Things inside others have smaller corners.
 - Touch targets are at least 44 px, except buttons inside table rows (38 px) and period buttons (42 px).
-- Main column at most 72 rem. Below 1100 px the slip page becomes one column; below 800 px the side rail becomes a bottom bar.
+- The page fills the window up to 100 rem.
+- **Desktop** (above 1180 px): full side rail. The overview has two columns above 1240 px.
+- **Tablet** (801 to 1180 px): the rail shows icons only, with names for screen readers and on hover.
+- **Phone** (800 px and less): a floating bar at the bottom, one column, dialogs from the bottom edge, and tables as lists. Works from 320 px, without sideways scrolling except in the period buttons.
+- The slip page shows image and answers side by side above 1360 px, and list and slip above 960 px.
 - Nothing moves by itself. Only hover colors fade, and not for people who asked for reduced motion.
 
 ### 2.6 Words
@@ -128,7 +133,7 @@ Digits all have the same width, so amounts line up. Only tab labels (13 px) and 
 
 1. Take colors from tokens. Never write a hex value in a page.
 2. A new book color needs all eight tokens, a contrast check, a chat square, and distance from income and expense.
-3. The sheet appears once per page. Only targets are notes too. Don't turn other blocks into notes.
+3. The sheet appears once per page. Only targets are notes too. Other blocks are plain white panels.
 4. Yellow is only for things that wait for an answer or need care.
 
 ---
@@ -402,7 +407,7 @@ Balas 1 = pemasukan, 2 = pengeluaran, 3 = buang.
 |---|---|---|
 | `/masuk` | Login | Engraving and one sentence beside the form, language choice |
 | `/` | Ringkasan | Period, the sheet, waiting slips, the two nearest targets, chart, categories, products |
-| `/transaksi` | Transaksi | Entries by day with a total per day, search, kind, CSV. Tap an entry to change or delete it |
+| `/transaksi` | Transaksi | Totals of the period, entries by day with a total per day, search, kind, CSV. Tap an entry to change or delete it |
 | `/dokumen` | Slip | Upload (several at once, drag and drop, camera), list, and the selected slip: image, facts, question, editable values and items |
 | `/target` | Target | All targets, making and changing them, saving, history. On phones it opens from Ringkasan |
 | `/akun` | Akun | Language, alerts, password, log out. On phones also the way to the admin pages |
@@ -416,15 +421,15 @@ Balas 1 = pemasukan, 2 = pengeluaran, 3 = buang.
 Desktop                                       Phone
 ┌────────────┬──────────────────────────┐     ┌──────────────────┐
 │ SlipLedger │ (Hari ini)(Bulan ini)…   │     │ ▓ Toko Maju ⇅    │
-│ ▓▓▓▓▓▓▓▓▓▓ │ ┌──────────────────────┐ │     │ (Bulan ini)…     │
-│ ▓Toko Maju▓│ │Toko Maju       Masuk │ │     │ ┌──────────────┐ │
-│ [+ Catat ] │ │        ◎        Rp… │ │     │ │Toko Maju   ◎ │ │
-│ Ringkasan  │ │Sisa           Keluar │ │     │ │Sisa Rp9.095… │ │
-│ Transaksi  │ │Rp9.095.690      Rp… │ │     │ │Masuk  Keluar │ │
-│ Slip     4 │ └──────────────────────┘ │     │ └──────────────┘ │
-│ Akun       │ 4 slip belum dijawab     │     │ 4 slip belum…    │
-│            │ ───── chart ─────        │     ├──────────────────┤
-│ Admin …    │ categories │ categories  │     │ ▭  ≡  [+]  ▯  ○  │
+│ ▓▓▓▓▓▓▓▓▓▓ │ ▓▓▓▓▓▓▓▓▓▓▓▓▓▓ ┌───────┐ │     │ (Bulan ini)…     │
+│ ▓Toko Maju▓│ ▓Toko Maju   ◎▓ │Target │ │     │ ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ │
+│ ( + Catat )│ ▓Rp9.095.690  ▓ │  39%  │ │     │ ▓Toko Maju   ◎ ▓ │
+│ Ringkasan  │ ▓[Masuk][Keluar]└───────┘ │     │ ▓Rp9.095.690   ▓ │
+│ Transaksi  │ 4 slip belum…   ┌───────┐ │     │ ▓[Masuk][Keluar] │
+│ Slip     4 │ ┌─────────────┐ │Keluar │ │     │ 4 slip belum…    │
+│ Target     │ │   chart     │ │untuk  │ │     │ Target 39%       │
+│ Akun       │ └─────────────┘ │apa    │ │     │ (▭  ≡  +  ▯  ○)  │
+│ Admin …    │ Masuk dari mana └───────┘ │     │                  │
 └────────────┴──────────────────────────┘     └──────────────────┘
 ```
 
@@ -603,7 +608,7 @@ Set in `.env` (see `.env.example`) or as Komodo variables.
 | Channels | WAHA and Telegram message formats, against stand-in servers |
 | By hand | WhatsApp flow and panel with the real OCR code, on generated slips, on desktop and phone size |
 
-**Not tested yet:** a live WAHA server, live Telegram and Discord bots, a real language model, the Docker images, and real slips from providers other than those in the OCR's own README.
+**Not tested yet:** a live WAHA server, live Telegram and Discord bots, a real language model, and real slips from providers other than those in the OCR's own README.
 
 ---
 
@@ -654,8 +659,8 @@ Set in `.env` (see `.env.example`) or as Komodo variables.
 <!-- bars -->
 ```
 Built   ████████████████████ 100% (20 of 20)
-Tested  ████████████████░░░░ 80% (16 of 20)
-Live    ░░░░░░░░░░░░░░░░░░░░ 0% (0 of 20)
+Tested  ██████████████████░░ 90% (18 of 20)
+Live    ███░░░░░░░░░░░░░░░░░ 15% (3 of 20)
 Later   ░░░░░░░░░░░░░░░░░░░░ 0% (0 of 12)
 ```
 <!-- /bars -->
@@ -671,7 +676,7 @@ The bars count the boxes below. After ticking one, run `node scripts/progress.mj
 <!-- v1 -->
 | Part | Section | Built | Tested | Live |
 |---|---|---|---|---|
-| Login, accounts and sessions | 3 | ✅ | ✅ | ⬜ |
+| Login, accounts and sessions | 3 | ✅ | ✅ | ✅ |
 | Books, members and colors | 4 | ✅ | ✅ | ⬜ |
 | Panel design *Warna Uang* | 2 | ✅ | ✅ | ⬜ |
 | Indonesian and English | 3.1 | ✅ | ✅ | ⬜ |
@@ -689,8 +694,8 @@ The bars count the boxes below. After ticking one, run `node scripts/progress.mj
 | Telegram | 7 | ✅ | ✅ | ⬜ |
 | Discord | 7 | ✅ | ⬜ | ⬜ |
 | Language model | 7.4 | ✅ | ⬜ | ⬜ |
-| Docker images | 14 | ✅ | ⬜ | ⬜ |
-| Komodo deployment | 14 | ✅ | ⬜ | ⬜ |
+| Docker images | 14 | ✅ | ✅ | ✅ |
+| Komodo deployment | 14 | ✅ | ✅ | ✅ |
 <!-- /v1 -->
 
 ### 17.2 Next, to turn *Live* green
