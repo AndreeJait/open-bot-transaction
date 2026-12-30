@@ -71,17 +71,17 @@ Set `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL` for any OpenAI-style API, Olla
 
 ## Deploy on a server with Komodo
 
-[`deploy/komodo-compose.yaml`](deploy/komodo-compose.yaml) publishes no ports. It joins three Docker networks that must exist: `ocr-net` (the OCR), `private_net` (your reverse proxy) and the one WAHA is on.
+[`deploy/komodo-compose.yaml`](deploy/komodo-compose.yaml) publishes no ports. It joins three Docker networks that must exist: `ocr-net` (the OCR), the one your `cloudflared` container is on, and the one WAHA is on.
 
-1. Find WAHA's network on the server. Replace `waha` with your container's name:
+1. Find the networks of WAHA and cloudflared on the server. Replace the names with your containers':
 
    ```sh
-   docker inspect -f '{{range $n, $_ := .NetworkSettings.Networks}}{{$n}} {{end}}' waha
+   docker inspect -f '{{range $n, $_ := .NetworkSettings.Networks}}{{$n}} {{end}}' waha cloudflared
    ```
 
 2. In Komodo, create the secret variables that [`komodo.toml`](komodo.toml) names in `[[...]]`. Make new values with `openssl rand -hex 24`.
-3. Create the Stack from `komodo.toml`, replace each `CHANGE-ME`, and deploy. `WAHA_NETWORK` is the name from step 1 and `WAHA_URL` is `http://<container>:3000`.
-4. In your reverse proxy, point the panel's domain to `http://slipledger-web:3000` with HTTPS. Allow uploads of 11 MB (in Nginx: `client_max_body_size 11m;`).
+3. Create the Stack from `komodo.toml`, replace each `CHANGE-ME`, and deploy. `WAHA_NETWORK` and `TUNNEL_NETWORK` are the names from step 1 and `WAHA_URL` is `http://<container>:3000`.
+4. In the Cloudflare dashboard, add a public hostname to your tunnel with the service `http://slipledger-web:3000`. With another reverse proxy, put it on `TUNNEL_NETWORK` and allow uploads of 11 MB.
 5. `PUBLIC_URL` must be exactly that address, or logins are refused.
 
 Run one instance only. Database changes are applied at start.

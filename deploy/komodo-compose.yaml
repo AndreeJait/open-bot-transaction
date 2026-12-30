@@ -1,12 +1,12 @@
 # Compose file for the Komodo Stack "slipledger". Run directory: deploy.
 #
-# No ports are published. Nginx Proxy Manager reaches the panel on private_net at
-# http://slipledger-web:3000. The API is on the internal networks only.
+# No ports are published. The cloudflared container reaches the panel at
+# http://slipledger-web:3000. The API has no public address.
 #
-#   ocr-net      from the transaction-ocr stack, to read slips
-#   private_net  from the private-gateway stack, for the proxy
-#   waha         the network your WAHA container is on: set WAHA_NETWORK to
-#                its name (docker network ls)
+#   ocr-net  from the transaction-ocr stack, to read slips
+#   tunnel   the network cloudflared is on: TUNNEL_NETWORK (default homeserver)
+#   waha     the network WAHA is on: WAHA_NETWORK (default private_net). WAHA
+#            sends its webhooks to the API over it, too
 name: slipledger
 
 services:
@@ -61,7 +61,7 @@ services:
     container_name: slipledger-web
     depends_on: [api]
     environment: { API_URL: "http://slipledger-api:8080" }
-    networks: [default, private_net]
+    networks: [default, tunnel]
     mem_limit: 512m
     restart: unless-stopped
 
@@ -71,7 +71,9 @@ volumes:
 
 networks:
   ocr-net: { external: true }
-  private_net: { external: true }
+  tunnel:
+    external: true
+    name: "${TUNNEL_NETWORK:-homeserver}"
   waha:
     external: true
-    name: "${WAHA_NETWORK:?set WAHA_NETWORK to the network of your WAHA container}"
+    name: "${WAHA_NETWORK:-private_net}"

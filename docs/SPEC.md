@@ -436,7 +436,7 @@ Desktop                                       Phone
 
 ```mermaid
 flowchart LR
-    P[Browser] -->|HTTPS| N[Nginx Proxy Manager] --> W[web: Next.js]
+    P[Browser] -->|HTTPS| N[Cloudflare Tunnel] --> W[web: Next.js]
     W -->|/api/v1| A[api: Go]
     WA[WhatsApp] <--> E[WAHA]
     E -->|signed webhook| A
@@ -579,7 +579,8 @@ Set in `.env` (see `.env.example`) or as Komodo variables.
 | `WAHA_SESSION` | `default` | The WAHA session with the bot's number |
 | `WAHA_WEBHOOK_SECRET` | | Signs the webhook. At least 16 characters |
 | `WAHA_WEBHOOK_URL` | `http://slipledger-api:8080/webhooks/waha` | This API as the WAHA server reaches it |
-| `WAHA_NETWORK` | required with Komodo | Docker network of the WAHA container |
+| `WAHA_NETWORK` | `private_net` | Komodo only: Docker network of the WAHA container |
+| `TUNNEL_NETWORK` | `homeserver` | Komodo only: Docker network of the cloudflared container |
 | `TELEGRAM_BOT_TOKEN`, `DISCORD_BOT_TOKEN` | off | |
 | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | off | Any OpenAI-style API |
 
@@ -587,7 +588,7 @@ Set in `.env` (see `.env.example`) or as Komodo variables.
 
 ## 14. Running it
 
-- **Deploy:** the README has the steps for a laptop and for Komodo. No ports are published on the homeserver; Nginx Proxy Manager reaches the panel on `private_net`.
+- **Deploy:** the README has the steps for a laptop and for Komodo. No ports are published on the homeserver. The panel is public through the existing Cloudflare Tunnel, whose `cloudflared` container reaches it on `homeserver`. The API is not public; it shares `private_net` with WAHA, for messages and webhooks both ways.
 - **Database changes** are applied when the API starts.
 - **Back up** the `postgres` and `images` volumes together.
 - **WhatsApp risk:** WAHA is an unofficial gateway and WhatsApp can ban the number. Use a separate number. The bot replies, and writes first only for alerts (5.3), which people can switch off.
