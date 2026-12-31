@@ -417,6 +417,8 @@ Balas 1 = pemasukan, 2 = pengeluaran, 3 = buang.
 
 **Everywhere:** the book tile and the **Catat** button. On phones Catat is in the middle of the bottom bar.
 
+**Dropdowns** are our own (`web/components/select.tsx`), so they look the same on every device. `Select` chooses one of a few; books show their color. `Suggest` is a text field with suggestions, used for the category. Both open above or below the field, wherever there is room, and work with arrow keys, Enter, Escape and by typing the first letters. Dates use the picker of the device.
+
 ```
 Desktop                                       Phone
 ┌────────────┬──────────────────────────┐     ┌──────────────────┐

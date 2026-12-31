@@ -4,6 +4,7 @@ import useSWR from "swr";
 import { api, type Color, type User, type Workspace } from "@/lib/api";
 import { colors, number } from "@/lib/format";
 import { useWords } from "@/components/lang";
+import { Select } from "@/components/select";
 import { Dialog, Note, useAction, useSession } from "@/components/ui";
 
 export default function Books() {
@@ -27,8 +28,8 @@ export default function Books() {
           return <tr key={w.id}><td data-color={w.color}><span aria-hidden="true" className="swatch" />{w.name}</td><td data-label={t("Jenis")}>{w.kind === "merchant" ? t("Toko / UMKM") : t("Pribadi")}</td><td className="num" data-label={t("Slip per hari")}>{number(w.daily_doc_limit)}</td>
             <td data-label={t("Anggota")}><div>{w.members?.map(id => <div key={id} className="row">{name(id)}<button className="btn plain danger" disabled={action.busy} aria-label={t("Keluarkan {0} dari {1}", name(id), w.name)}
               onClick={() => action.run(async () => { await api("DELETE", `/admin/workspaces/${w.id}/members/${id}`); await saved(); })}>{t("Keluarkan")}</button></div>)}
-              {others.length > 0 && <select aria-label={t("Tambah anggota {0}", w.name)} value="" onChange={e => action.run(async () => { await api("PUT", `/admin/workspaces/${w.id}/members/${e.target.value}`); await saved(); })}>
-                <option value="">{t("Tambah anggota…")}</option>{others.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</select>}</div></td>
+              {others.length > 0 && <Select bare label={t("Tambah anggota {0}", w.name)} placeholder={t("Tambah anggota…")} value="" disabled={action.busy} options={others.map(u => ({ value: u.id, label: u.name }))}
+                onChange={id => void action.run(async () => { await api("PUT", `/admin/workspaces/${w.id}/members/${id}`); await saved(); })} />}</div></td>
             <td className="num"><button className="btn plain" onClick={() => setEditing(w)}>{t("Ubah")}</button></td></tr>;
         })}</tbody>
       </table></div>
@@ -45,13 +46,13 @@ function Editor({ value, users, onClose, onSaved }: { value: Workspace | "new"; 
     <Dialog title={old ? t("Ubah buku") : t("Tambah buku")} submit={old ? t("Simpan") : t("Tambah buku")} onClose={onClose}
       onSubmit={async () => { await api(old ? "PUT" : "POST", `/admin/workspaces${old ? `/${old.id}` : ""}`, f); await onSaved(); }}>
       <label className="field">{t("Nama")}<input required maxLength={100} value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /></label>
-      <div className="fields"><label className="field">{t("Jenis")}<select value={f.kind} onChange={e => setF({ ...f, kind: e.target.value as Workspace["kind"] })}><option value="personal">{t("Pribadi")}</option><option value="merchant">{t("Toko / UMKM")}</option></select></label>
-        <label className="field">{t("Zona waktu")}<select value={f.timezone} onChange={e => setF({ ...f, timezone: e.target.value })}><option value="Asia/Jakarta">WIB</option><option value="Asia/Makassar">WITA</option><option value="Asia/Jayapura">WIT</option></select></label></div>
+      <div className="fields"><Select label={t("Jenis")} value={f.kind} onChange={v => setF({ ...f, kind: v as Workspace["kind"] })} options={[{ value: "personal", label: t("Pribadi") }, { value: "merchant", label: t("Toko / UMKM") }]} />
+        <Select label={t("Zona waktu")} value={f.timezone} onChange={timezone => setF({ ...f, timezone })} options={[{ value: "Asia/Jakarta", label: "WIB", note: "Jakarta" }, { value: "Asia/Makassar", label: "WITA", note: "Makassar" }, { value: "Asia/Jayapura", label: "WIT", note: "Jayapura" }]} /></div>
       <fieldset className="stack" style={{ gap: ".35rem" }}><legend className="field" style={{ paddingBottom: ".35rem" }}>{t("Warna buku")}</legend>
         <div className="swatches">{(Object.keys(colors) as Color[]).map(c => <label key={c} data-color={c}><input type="radio" name="color" checked={f.color === c} onChange={() => setF({ ...f, color: c })} />{t(colors[c])}</label>)}</div>
         <small className="muted">{t("Panel dan bot memakai warna ini, supaya buku tidak tertukar.")}</small></fieldset>
       <label className="field">{t("Batas slip per hari")}<input type="number" min={0} max={100000} required value={f.daily_doc_limit} onChange={e => setF({ ...f, daily_doc_limit: Number(e.target.value) })} /></label>
-      {!old && <label className="field">{t("Anggota pertama")}<select required value={f.user_id} onChange={e => setF({ ...f, user_id: e.target.value })}><option value="">{t("Pilih pengguna")}</option>{users.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</select></label>}
+      {!old && <Select label={t("Anggota pertama")} required placeholder={t("Pilih pengguna")} value={f.user_id} onChange={user_id => setF({ ...f, user_id })} options={users.map(u => ({ value: u.id, label: u.name }))} />}
     </Dialog>
   );
 }

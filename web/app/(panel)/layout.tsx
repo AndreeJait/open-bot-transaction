@@ -8,6 +8,7 @@ import { EntryDialog } from "@/components/entry";
 import { Rosette } from "@/components/guilloche";
 import { BooksIcon, ChatIcon, GoalIcon, HomeIcon, ListIcon, PeopleIcon, PlusIcon, SlipIcon, SwapIcon, UserIcon } from "@/components/icons";
 import { showIn, useWords } from "@/components/lang";
+import { Select } from "@/components/select";
 import { Note, Session } from "@/components/ui";
 
 const main = [["/", /*t*/ "Ringkasan", HomeIcon], ["/transaksi", /*t*/ "Transaksi", ListIcon], ["/dokumen", /*t*/ "Slip", SlipIcon], ["/akun", /*t*/ "Akun", UserIcon]] as const;
@@ -54,8 +55,8 @@ function Shell({ children }: { children: React.ReactNode }) {
           <Rosette seed={[seed, seed >> 3, seed >> 6]} />
           <span className="initial" aria-hidden="true">{[...ws.name][0]}</span><strong>{ws.name}</strong>
           <span>{ws.kind === "merchant" ? t("Buku toko") : t("Buku pribadi")}{me.workspaces.length > 1 && <><SwapIcon />{t("ganti")}</>}</span>
-          {me.workspaces.length > 1 && <select aria-label={t("Ganti buku")} value={ws.id} onChange={e => { setChosen(e.target.value); try { localStorage.setItem("buku", e.target.value); } catch { /* storage is off */ } }}>
-            {me.workspaces.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</select>}
+          {me.workspaces.length > 1 && <Select cover label={t("Ganti buku")} value={ws.id} onChange={id => { setChosen(id); try { localStorage.setItem("buku", id); } catch { /* storage is off */ } }}
+            options={me.workspaces.map(w => ({ value: w.id, label: w.name, note: w.kind === "merchant" ? t("Buku toko") : t("Buku pribadi"), color: w.color }))} />}
         </div>}
         {ws && <button className="btn main" data-color={ws.color} title={t("Catat")} onClick={() => setAdding(true)}><PlusIcon /><span>{t("Catat")}</span></button>}
         <nav aria-label={t("Menu")}>

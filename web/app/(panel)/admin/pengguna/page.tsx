@@ -3,6 +3,7 @@ import { useState } from "react";
 import useSWR from "swr";
 import { api, type User } from "@/lib/api";
 import { useWords } from "@/components/lang";
+import { Select } from "@/components/select";
 import { Dialog, Note, useSession } from "@/components/ui";
 
 export default function Users() {
@@ -42,10 +43,10 @@ function Editor({ value, onClose, onSaved }: { value: User | "new"; onClose: () 
       <div className="fields"><label className="field">{t("Email")}<input type="email" value={f.email} onChange={set("email")} /></label>
         <label className="field">{t("Nomor HP")}<input type="tel" placeholder="0812…" value={f.phone} onChange={set("phone")} /></label></div>
       <p className="small muted">{t("Isi salah satu untuk masuk ke panel.")}</p>
-      <label className="field">{t("Bahasa")}<select value={f.language} onChange={set("language")}><option value="id">Indonesia</option><option value="en">English</option></select></label>
+      <Select label={t("Bahasa")} value={f.language} onChange={v => setF({ ...f, language: v as User["language"] })} options={[{ value: "id", label: "Indonesia" }, { value: "en", label: "English" }]} />
       {!old && <>
         <label className="field">{t("Kata sandi")}<input type="password" autoComplete="new-password" required minLength={10} value={f.password} onChange={set("password")} /><small>{t("Minimal 10 karakter.")}</small></label>
-        <div className="fields"><label className="field">{t("Buku pertama")}<select value={f.workspace_kind} onChange={set("workspace_kind")}><option value="personal">{t("Pribadi")}</option><option value="merchant">{t("Toko / UMKM")}</option></select></label>
+        <div className="fields"><Select label={t("Buku pertama")} value={f.workspace_kind} onChange={workspace_kind => setF({ ...f, workspace_kind })} options={[{ value: "personal", label: t("Pribadi") }, { value: "merchant", label: t("Toko / UMKM") }]} />
           <label className="field">{t("Nama buku")}<input required maxLength={100} placeholder={f.workspace_kind === "merchant" ? t("Toko Maju") : t("Pribadi")} value={f.workspace_name} onChange={set("workspace_name")} /></label></div></>}
       <label className="check"><input type="checkbox" checked={f.is_admin} onChange={e => setF({ ...f, is_admin: e.target.checked })} /><span>{t("Admin")}</span></label>
       {old && <label className="check"><input type="checkbox" checked={f.active} onChange={e => setF({ ...f, active: e.target.checked })} /><span>{t("Aktif (bisa masuk dan memakai bot)")}</span></label>}

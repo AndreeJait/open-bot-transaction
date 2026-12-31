@@ -95,7 +95,7 @@ export const english: Record<string, string> = {
   "Satu buku untuk satu orang atau satu toko. Admin mengatur anggotanya, tapi hanya anggota yang bisa melihat isinya.": "One book for one person or one shop. Admins manage the members, but only members can see what is inside.",
   "Tambah buku": "Add book", "Slip per hari": "Slips a day", "Anggota": "Members", "Keluarkan {0} dari {1}": "Remove {0} from {1}", "Keluarkan": "Remove", "Tambah anggota {0}": "Add a member to {0}", "Tambah anggota…": "Add member…", "Ubah buku": "Edit book", "Zona waktu": "Time zone",
   "Warna buku": "Book color", "Biru, seperti Rp50.000": "Blue, like Rp50.000", "Ungu, seperti Rp10.000": "Purple, like Rp10.000", "Cokelat, seperti Rp5.000": "Brown, like Rp5.000", "Zaitun, seperti Rp1.000": "Olive, like Rp1.000",
-  "Panel dan bot memakai warna ini, supaya buku tidak tertukar.": "The panel and the bot use this color, so books are not mixed up.", "Batas slip per hari": "Slip limit per day", "Anggota pertama": "First member", "Pilih pengguna": "Choose a user",
+  "Panel dan bot memakai warna ini, supaya buku tidak tertukar.": "The panel and the bot use this color, so books are not mixed up.", "Batas slip per hari": "Slip limit per day", "Anggota pertama": "First member", "Pilih pengguna": "Choose a user", "Pilih salah satu dulu.": "Choose one first.",
 
   // Admin: bot
   "Pembaca slip (OCR)": "Slip reader (OCR)", "Obrolan bebas (AI)": "Free chat (AI)", "Bot hanya membalas kontak di daftar ini. Pesan dari yang lain didiamkan.": "The bot answers only the contacts on this list. Everyone else gets silence.",

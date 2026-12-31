@@ -13,3 +13,5 @@ export const PlusIcon = icon("M12 5v14M5 12h14");
 export const InIcon = icon("M12 4v14M6 12l6 6 6-6");
 export const OutIcon = icon("M12 20V6M6 12l6-6 6 6");
 export const SwapIcon = icon("M8 9l4-4 4 4M8 15l4 4 4-4");
+export const DownIcon = icon("M7 10l5 5 5-5");
+export const CheckIcon = icon("M5 12.500l4.500 4.500L19 7.500");

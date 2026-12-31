@@ -4,6 +4,7 @@ import useSWR from "swr";
 import { api, type Channel, type Contact, type Unknown, type User, type Workspace } from "@/lib/api";
 import { sourceName } from "@/lib/format";
 import { useWords } from "@/components/lang";
+import { Select } from "@/components/select";
 import { Dialog, Note, useSession } from "@/components/ui";
 
 const titles: Record<string, string> = { ...sourceName, ocr: /*t*/ "Pembaca slip (OCR)", llm: /*t*/ "Obrolan bebas (AI)" };
@@ -63,12 +64,12 @@ function Editor({ value, users, books, onClose, onSaved }: { value: Partial<Cont
     <Dialog title={value.id ? t("Ubah kontak") : t("Tambah kontak")} submit={value.id ? t("Simpan") : t("Tambah kontak")} onClose={onClose}
       onSubmit={async () => { const { last_seen_at: _, ...body } = f; await api(value.id ? "PUT" : "POST", `/admin/contacts${value.id ? `/${value.id}` : ""}`, body); await onSaved(); }}>
       {value.id ? <p>{titles[f.channel]}, {show(f.channel, f.handle)}</p> : <div className="fields">
-        <label className="field">{t("Aplikasi")}<select value={f.channel} onChange={e => setF({ ...f, channel: e.target.value })}>{["whatsapp", "telegram", "discord"].map(c => <option key={c} value={c}>{titles[c]}</option>)}</select></label>
+        <Select label={t("Aplikasi")} value={f.channel} onChange={channel => setF({ ...f, channel })} options={["whatsapp", "telegram", "discord"].map(c => ({ value: c, label: titles[c] }))} />
         <label className="field">{f.channel === "whatsapp" ? t("Nomor WhatsApp") : t("Username atau ID")}<input required value={f.handle} placeholder={f.channel === "whatsapp" ? "0812…" : "@budi"} onChange={e => setF({ ...f, handle: e.target.value })} /></label></div>}
       <div className="fields">
-        <label className="field">{t("Pengguna")}<select required value={f.user_id} onChange={e => setF({ ...f, user_id: e.target.value, workspace_id: books.find(b => b.members?.includes(e.target.value))?.id ?? "" })}>
-          <option value="">{t("Pilih pengguna")}</option>{users.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
-        <label className="field">{t("Dicatat ke buku")}<select required value={f.workspace_id} onChange={e => setF({ ...f, workspace_id: e.target.value })}><option value="">{t("Pilih buku")}</option>{theirs.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label></div>
+        <Select label={t("Pengguna")} required placeholder={t("Pilih pengguna")} value={f.user_id} options={users.map(u => ({ value: u.id, label: u.name }))}
+          onChange={user_id => setF({ ...f, user_id, workspace_id: books.find(b => b.members?.includes(user_id))?.id ?? "" })} />
+        <Select label={t("Dicatat ke buku")} required disabled={!theirs.length} placeholder={t("Pilih buku")} value={f.workspace_id} onChange={workspace_id => setF({ ...f, workspace_id })} options={theirs.map(b => ({ value: b.id, label: b.name, color: b.color }))} /></div>
       <label className="field">{t("Label")}<input maxLength={100} placeholder={t("Misalnya: kasir pagi")} value={f.label} onChange={e => setF({ ...f, label: e.target.value })} /></label>
       {value.id && <label className="check"><input type="checkbox" checked={f.active} onChange={e => setF({ ...f, active: e.target.checked })} />{t("Bot boleh membalas")}</label>}
     </Dialog>

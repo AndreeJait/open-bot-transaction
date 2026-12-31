@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { Kind, Me, Workspace } from "@/lib/api";
 import { useWords } from "@/components/lang";
 import { InIcon, OutIcon } from "@/components/icons";
+import { Suggest } from "@/components/select";
 import { number, rupiah } from "@/lib/format";
 
 export const Session = createContext<{ me: Me; ws: Workspace; today: string; reload: () => void; changed: () => void; version: number } | null>(null);
@@ -74,9 +75,6 @@ export function Category({ kind, value, onChange }: { kind: Kind | ""; value: st
   const { me } = useSession();
   const { t, kategori } = useWords();
   return (
-    <label className="field">{t("Kategori")}
-      <input list="kategori" maxLength={40} value={kategori(value)} onChange={e => onChange(e.target.value)} placeholder={t("Diisi otomatis kalau kosong")} />
-      <datalist id="kategori">{(kind ? me.categories[kind] : []).map(c => <option key={c} value={kategori(c)} />)}</datalist>
-    </label>
+    <Suggest label={t("Kategori")} maxLength={40} value={kategori(value)} onChange={onChange} placeholder={t("Diisi otomatis kalau kosong")} options={(kind ? me.categories[kind] : []).map(kategori)} />
   );
 }
