@@ -4,7 +4,7 @@
 |---|---|
 | Version | 1.2 (WhatsApp through WAHA), describes what is built |
 | Date | 2026-12-30 |
-| Progress | Version 1: 100% built, 90% tested, 15% live. See [section 17](#17-progress-tracker) |
+| Progress | Version 1: 100% built, 90% tested, 40% live. See [section 17](#17-progress-tracker) |
 | Repository | [AndreeJait/open-bot-transaction](https://github.com/AndreeJait/open-bot-transaction) |
 | Stack | Go (go-corekit, go-hex-starter layout), Next.js 16, PostgreSQL 17, the `ocr-for-transaction` service |
 | Runs on | Self-hosted homeserver, Docker Compose, Komodo |
@@ -363,7 +363,7 @@ A contact belongs to one user and records in one book. The person changes the bo
 
 The English forms are `help`, `bought coffee 25k`, `sold 3 shirts @75k`, `in 50k …`, `out 20k …`, `report this week`, `in`, `out`, `discard`, `pending`, `undo`, `books`, `book 2`, `goal go to Japan 25jt dec 2027`, `saved 500k japan`, `goals` and `stop alerts`.
 
-Telegram and Discord show buttons. WhatsApp shows what to type, because buttons are unreliable on linked devices.
+Telegram and Discord show buttons. WhatsApp shows a poll for the question (7.5) and otherwise what to type, because buttons are unreliable on linked devices.
 
 ### 7.3 Understanding text
 
@@ -388,16 +388,26 @@ Used only when the rules are not sure, and for small talk. It can propose entrie
 ### 7.5 What the bot says
 
 ```
-🧾 Slip BCA · kode K7Q              ✅ Tercatat di 🟦 Toko Maju
-Jumlah: Rp50.000                    ⬇️ Pemasukan Rp50.000 · Transfer
-Admin: Rp2.500                      Transfer dari ANI
-Total: Rp52.500                     Tanggal: 29 Des 2026
-Dari: ANI                           Salah? Balas: batal
-Ke: BUDI
-
-Ini pemasukan atau pengeluaran?
-Balas 1 = pemasukan, 2 = pengeluaran, 3 = buang.
+🧾 Slip BCA · Rp52.500              ✅ Tercatat di 🟦 Toko Maju
+ANI → BUDI                          ⬇️ Pemasukan Rp50.000 · Transfer
+Rp50.000 + admin Rp2.500            Transfer dari ANI
+29 Des 2026 · kode K7Q              Tanggal: 29 Des 2026
+                                    Salah? Balas: batal
+K7Q ini pemasukan atau pengeluaran?
+ ○ ⬇️ Pemasukan
+ ○ ⬆️ Pengeluaran
+ ○ 🗑 Buang
 ```
+
+The question names the amount too, if it is the same for both sides: `Rp100.000 (K7Q) ini …`.
+
+**On WhatsApp the question is a poll**, sent after the details. The first line is bold.
+
+- A vote counts like a tapped button. The first one counts; `batal` takes it back.
+- Typing `1`, `masuk` or `keluar K7Q` works as well.
+- If a vote cannot be decrypted, the bot says so and asks to type the answer.
+- If WAHA does not send votes here, or a poll cannot be sent, the bot asks by text: `Balas 1 = pemasukan, 2 = pengeluaran, 3 = buang.`
+- Votes on other polls of the same number are ignored.
 
 ---
 
@@ -504,6 +514,7 @@ In the database and code a book is a `workspace` and a slip is a `document`.
 | `contacts` | channel, handle, external_id, chat_id, user_id, workspace_id, active, draft | The whitelist. `draft` is the open question, valid 24 hours |
 | `unknown_senders` | channel, external_id, name, message_count | |
 | `inbound_messages` | channel, message_id | Kept 14 days, against repeated deliveries |
+| `polls` | id, options | WhatsApp polls and what each option stands for. Kept 90 days |
 | `documents` | code, status, sha256, file_path, amount, fee, total, doc_date, reference, review_reasons, duplicate_of, raw, attempts, run_after | Also the queue |
 | `document_items` | name, qty, price | `price` is for the whole line |
 | `transactions` | kind, amount, category, description, occurred_on, source, document_id | `document_id` unique |
@@ -546,7 +557,7 @@ Errors: `{"error":{"code":"invalid","message":"…","request_id":"…"}}`. The m
 | `GET, POST /admin/workspaces` · `PUT …/{id}` · `PUT, DELETE …/{id}/members/{user}` | Includes `color` |
 | `GET, POST /admin/contacts` · `PUT, DELETE …/{id}` | |
 | `GET /admin/unknown-senders` · `DELETE …/{channel}/{id}` | |
-| `GET /admin/channels` · `POST /admin/channels/whatsapp/webhook` | Connections; adds this API to the webhooks of the WAHA session |
+| `GET /admin/channels` · `POST /admin/channels/whatsapp/webhook` | Connections; adds this API to the webhooks of the WAHA session, for messages and poll votes |
 
 Without login: `GET /livez`, `GET /readyz`, `POST /webhooks/waha` (needs `X-Webhook-Hmac`).
 
@@ -662,7 +673,7 @@ Set in `.env` (see `.env.example`) or as Komodo variables.
 ```
 Built   ████████████████████ 100% (20 of 20)
 Tested  ██████████████████░░ 90% (18 of 20)
-Live    ███░░░░░░░░░░░░░░░░░ 15% (3 of 20)
+Live    ████████░░░░░░░░░░░░ 40% (8 of 20)
 Later   ░░░░░░░░░░░░░░░░░░░░ 0% (0 of 12)
 ```
 <!-- /bars -->
@@ -682,17 +693,17 @@ The bars count the boxes below. After ticking one, run `node scripts/progress.mj
 | Books, members and colors | 4 | ✅ | ✅ | ⬜ |
 | Panel design *Warna Uang* | 2 | ✅ | ✅ | ⬜ |
 | Indonesian and English | 3.1 | ✅ | ✅ | ⬜ |
-| Reading slips with the OCR | 6.3 | ✅ | ✅ | ⬜ |
-| Income or expense, amounts and dates | 6.4 | ✅ | ✅ | ⬜ |
+| Reading slips with the OCR | 6.3 | ✅ | ✅ | ✅ |
+| Income or expense, amounts and dates | 6.4 | ✅ | ✅ | ✅ |
 | Duplicates and warnings | 6.6 | ✅ | ✅ | ⬜ |
 | Daily slip limit | 4 | ✅ | ✅ | ⬜ |
-| Transactions | 5.1 | ✅ | ✅ | ⬜ |
+| Transactions | 5.1 | ✅ | ✅ | ✅ |
 | Reports and CSV | 5.2 | ✅ | ✅ | ⬜ |
 | Targets with percentage | 5.3 | ✅ | ✅ | ⬜ |
 | Target alerts | 5.3 | ✅ | ✅ | ⬜ |
-| Whitelist | 7.1 | ✅ | ✅ | ⬜ |
+| Whitelist | 7.1 | ✅ | ✅ | ✅ |
 | Chat commands and text | 7.2 | ✅ | ✅ | ⬜ |
-| WhatsApp through WAHA | 7 | ✅ | ✅ | ⬜ |
+| WhatsApp through WAHA | 7 | ✅ | ✅ | ✅ |
 | Telegram | 7 | ✅ | ✅ | ⬜ |
 | Discord | 7 | ✅ | ⬜ | ⬜ |
 | Language model | 7.4 | ✅ | ⬜ | ⬜ |

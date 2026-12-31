@@ -178,7 +178,7 @@ func (w *world) say(in service.Inbound) string {
 func (w *world) said() string {
 	parts := []string{}
 	for _, m := range w.out.sent {
-		parts = append(parts, m.Text)
+		parts = append(parts, m.Body())
 	}
 	return strings.Join(parts, "\n---\n")
 }
@@ -282,6 +282,31 @@ func TestUsernameIsPinned(t *testing.T) {
 	}
 }
 
+// A vote can be unreadable, and people change their vote.
+func TestPollAnswers(t *testing.T) {
+	w := newWorld(t, nil)
+	w.allow(w.shop)
+	first := code.FindStringSubmatch(w.photo(1, "", slip))[1]
+	asked := w.out.sent[0]
+	contains(t, w.say(service.Inbound{Button: service.ButtonUnread}), "tidak terbaca", "Menunggu jawaban", "keluar "+first)
+	contains(t, w.say(service.Inbound{Button: asked.Buttons[0][1].Data}), "Tercatat", "Pengeluaran Rp52.500")
+	w.say(service.Inbound{Button: asked.Buttons[0][0].Data}) // the first vote counts
+	w.want(w.shop, 0, 52500)
+	contains(t, w.text("batal"), "menunggu jawaban lagi", first+" ini pemasukan atau pengeluaran?")
+	w.want(w.shop, 0, 0)
+
+	// The database keeps polls and forgets old ones.
+	store := postgres.New(pg.NewTxManager(pool))
+	must(t, store.SavePoll(t.Context(), "P1", map[string]string{"⬇️ Masuk": "doc|1|income"}, w.now))
+	if got, err := store.Poll(t.Context(), "P1"); err != nil || got["⬇️ Masuk"] != "doc|1|income" {
+		t.Fatal(got, err)
+	}
+	must(t, store.CleanUp(t.Context(), w.now.AddDate(0, 0, 91)))
+	if _, err := store.Poll(t.Context(), "P1"); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatal(err)
+	}
+}
+
 func TestPersonalChat(t *testing.T) {
 	w := newWorld(t, nil)
 	w.allow(w.own)
@@ -324,7 +349,7 @@ func TestSlipAsksThenRecords(t *testing.T) {
 	w := newWorld(t, nil)
 	w.allow(w.shop)
 	q := w.photo(1, "", slip)
-	contains(t, q, "Slip BCA", "Jumlah: Rp50.000", "Admin: Rp2.500", "pemasukan atau pengeluaran?")
+	contains(t, q, "🧾 Slip BCA · Rp52.500\nANI → BUDI\nRp50.000 + admin Rp2.500\n29 Des 2026 · kode ", "ini pemasukan atau pengeluaran?")
 	w.want(w.shop, 0, 0)
 	if r := w.report(w.shop); r.Waiting != 1 {
 		t.Fatalf("waiting = %d", r.Waiting)
@@ -548,7 +573,7 @@ func TestEnglish(t *testing.T) {
 	contains(t, w.text("sold 3 shirts @75k"), "Recorded in 🟦 Toko Maju", "Income Rp225.000 · Sales", "Date: 30 Dec 2026")
 	contains(t, w.text("in 50k coffee beans"), "Income Rp50.000", "Coffee beans")
 	contains(t, w.text("out 20k sugar"), "Expense Rp20.000", "Sugar")
-	contains(t, w.text("coffee 25k"), "Is this income or expense?")
+	contains(t, w.text("coffee 25k"), "Is Rp25.000 (", ") income or expense?")
 	contains(t, w.text("out"), "Expense Rp25.000 · Food & drink")
 	w.want(w.shop, 275000, 45000)
 
@@ -556,7 +581,7 @@ func TestEnglish(t *testing.T) {
 	r := slip
 	r.ReviewReasons = []string{"amounts_do_not_add_up", "receiver_incomplete"}
 	q := w.photo(1, "", r)
-	contains(t, q, "Amount: Rp50.000", "Fee: Rp2.500", "From: ANI", "Amount plus fee is not the total", "Part of the receiver's name may be missing", "Is this income or expense?")
+	contains(t, q, "Rp50.000 + fee Rp2.500", "ANI", "Amount plus fee is not the total", "Part of the receiver's name may be missing", "income or expense?")
 	contains(t, w.text("pending"), "Waiting for an answer", "Answer with the code")
 	contains(t, w.text("in"), "Income Rp50.000 · Transfer", "Transfer from ANI")
 	contains(t, w.text("undo"), "Undone: ", "waits for an answer again")

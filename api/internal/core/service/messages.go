@@ -74,35 +74,34 @@ func documentMessage(l domain.Lang, d domain.Document) Message {
 		return Message{Text: l.T("❌ %s (%s). Coba foto ulang yang lebih jelas, atau ketik saja, misalnya \"belanja 50rb\".", l.T(d.Error), d.Code)}
 	}
 	r := d.Reading
+	m := Message{Title: "🧾 "}
+	switch {
+	case r.Merchant != "":
+		m.Title += r.Merchant
+	case r.Provider != "":
+		m.Title += "Slip " + r.Provider
+	default:
+		m.Title += l.T("Dokumen")
+	}
+	if n := r.AmountFor(domain.Expense); n > 0 {
+		m.Title += " · " + domain.Rupiah(n)
+	}
 	var b strings.Builder
-	name := r.Merchant
-	if name == "" && r.Provider != "" {
-		name = "Slip " + r.Provider
-	}
-	if name == "" {
-		name = l.T("Dokumen")
-	}
-	fmt.Fprintf(&b, "🧾 %s · %s\n", name, l.T("kode %s", d.Code))
-	line := func(label string, v *int64) {
-		if v != nil {
-			fmt.Fprintf(&b, "%s: %s\n", l.T(label), domain.Rupiah(*v))
-		}
-	}
-	line("Jumlah", r.Amount)
-	line("Admin", r.Fee)
-	line("Total", r.Total)
-	if r.Sender != "" {
+	switch {
+	case r.Sender != "" && r.Receiver != "":
+		b.WriteString(r.Sender + " → " + r.Receiver + "\n")
+	case r.Sender != "":
 		b.WriteString(l.T("Dari") + ": " + r.Sender + "\n")
-	}
-	if r.Receiver != "" {
+	case r.Receiver != "":
 		b.WriteString(l.T("Ke") + ": " + r.Receiver + "\n")
 	}
-	if r.Reference != "" {
-		b.WriteString("Ref: " + r.Reference + "\n")
+	if r.Fee != nil && *r.Fee > 0 && r.Amount != nil {
+		b.WriteString(l.T("%s + admin %s", domain.Rupiah(*r.Amount), domain.Rupiah(*r.Fee)) + "\n")
 	}
 	if r.Date != "" {
-		b.WriteString(l.T("Tanggal") + ": " + day(l, r.Date) + "\n")
+		b.WriteString(day(l, r.Date) + " · ")
 	}
+	b.WriteString(l.T("kode %s", d.Code) + "\n")
 	for i, it := range r.Items {
 		if i == 8 {
 			b.WriteString(l.T("… dan %d barang lagi", len(r.Items)-i) + "\n")
@@ -127,12 +126,33 @@ func documentMessage(l domain.Lang, d domain.Document) Message {
 	for _, w := range warnings(l, r) {
 		b.WriteString("⚠️ " + strings.ToUpper(w[:1]) + w[1:] + "\n")
 	}
+	m.Text = strings.TrimSuffix(b.String(), "\n")
 	if r.AmountFor(domain.Expense) == 0 {
-		return Message{Text: b.String() + "\n" + l.T("Balas dengan jumlahnya, misalnya: keluar 52rb %s", d.Code)}
+		m.Text += "\n\n" + l.T("Balas dengan jumlahnya, misalnya: keluar 52rb %s", d.Code)
+		return m
 	}
-	return Message{Text: b.String() + "\n" + l.T("Ini pemasukan atau pengeluaran?"),
-		Hint:    l.T("Balas 1 = pemasukan, 2 = pengeluaran, 3 = buang."),
-		Buttons: questionButtons(l, "doc|"+d.ID)}
+	m.Question = question(l, d.Code, documentAmount(r))
+	m.Hint = l.T("Balas 1 = pemasukan, 2 = pengeluaran, 3 = buang.")
+	m.Buttons = questionButtons(l, "doc|"+d.ID)
+	return m
+}
+
+// documentAmount is the amount of a slip if it is the same for the payer and
+// the receiver, else 0.
+func documentAmount(r domain.Reading) int64 {
+	if n := r.AmountFor(domain.Expense); n == r.AmountFor(domain.Income) {
+		return n
+	}
+	return 0
+}
+
+// question asks for the kind of what has this code. It names the thing, as
+// several polls can be open in a chat.
+func question(l domain.Lang, code string, amount int64) string {
+	if amount > 0 {
+		code = domain.Rupiah(amount) + " (" + code + ")"
+	}
+	return l.T("%s ini pemasukan atau pengeluaran?", code)
 }
 
 func transactionLine(l domain.Lang, t domain.Transaction) string {
@@ -152,7 +172,7 @@ func recordedMessage(l domain.Lang, ws domain.Workspace, list ...domain.Transact
 	for i, t := range list {
 		lines[i] = transactionLine(l, t)
 	}
-	m := Message{Text: "✅ " + l.T("Tercatat di %s", ws.Badge()) + "\n" + strings.Join(lines, "\n") + "\n" + l.T("Tanggal") + ": " + day(l, list[0].OccurredOn)}
+	m := Message{Title: "✅ " + l.T("Tercatat di %s", ws.Badge()), Text: strings.Join(lines, "\n") + "\n" + l.T("Tanggal") + ": " + day(l, list[0].OccurredOn)}
 	if len(list) == 1 {
 		m.Hint = l.T("Salah? Balas: batal")
 		m.Buttons = [][]Button{{{"↩️ " + l.T("Batalkan"), "undo|" + list[0].ID}}}
@@ -161,11 +181,11 @@ func recordedMessage(l domain.Lang, ws domain.Workspace, list ...domain.Transact
 }
 
 func draftMessage(l domain.Lang, d domain.Draft) Message {
-	what := domain.Rupiah(d.Amount)
+	title := "📝 " + domain.Rupiah(d.Amount)
 	if d.Description != "" {
-		what = d.Description + " " + what
+		title = "📝 " + d.Description + " " + domain.Rupiah(d.Amount)
 	}
-	return Message{Text: "📝 " + what + " · " + l.T("kode %s", d.Code) + "\n\n" + l.T("Ini pemasukan atau pengeluaran?"),
+	return Message{Title: title, Text: l.T("kode %s", d.Code), Question: question(l, d.Code, d.Amount),
 		Hint:    l.T("Balas 1 = pemasukan, 2 = pengeluaran, 3 = batal."),
 		Buttons: questionButtons(l, "draft|"+d.Code)}
 }

@@ -75,7 +75,7 @@ func (b *Bot) Run(ctx context.Context) error {
 
 // Send implements chat.Sender.
 func (b *Bot) Send(ctx context.Context, chatID string, m service.Message) error {
-	msg := &discordgo.MessageSend{Content: chat.Cut(m.Text, 1900), AllowedMentions: &discordgo.MessageAllowedMentions{}}
+	msg := &discordgo.MessageSend{Content: chat.Cut(m.Body(), 1900), AllowedMentions: &discordgo.MessageAllowedMentions{}}
 	for i, row := range m.Buttons {
 		if i == 5 { // Discord's limit
 			break

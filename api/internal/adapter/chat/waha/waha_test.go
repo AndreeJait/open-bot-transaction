@@ -16,10 +16,26 @@ import (
 	"testing"
 	"time"
 
+	"github.com/AndreeJait/open-bot-transaction/api/internal/core/domain"
 	"github.com/AndreeJait/open-bot-transaction/api/internal/core/service"
 )
 
 const secret = "0123456789abcdef"
+
+// memory stands in for the database.
+type memory map[string]map[string]string
+
+func (m memory) SavePoll(_ context.Context, id string, options map[string]string, _ time.Time) error {
+	m[id] = options
+	return nil
+}
+
+func (m memory) Poll(_ context.Context, id string) (map[string]string, error) {
+	if o, ok := m[id]; ok {
+		return o, nil
+	}
+	return nil, domain.ErrNotFound
+}
 
 // server stands in for WAHA.
 type server struct {
@@ -29,6 +45,7 @@ type server struct {
 	status   string
 	config   string
 	lidFails int
+	poll     string // the answer to a new poll; "" fails
 }
 
 func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -58,6 +75,12 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"lid":"999@lid","pn":"6281234567890@c.us"}`)
 	case "GET /api/my%20bot/lids/888":
 		_, _ = io.WriteString(w, `{"lid":"888@lid","pn":null}`)
+	case "POST /api/sendPoll":
+		if s.poll == "" {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		_, _ = io.WriteString(w, s.poll)
 	case "GET /api/files/my%20bot/A1.jpeg":
 		_, _ = io.WriteString(w, "hello")
 	default:
@@ -74,7 +97,7 @@ func setup(t *testing.T) (*Client, *server) {
 	if err := cfg.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	c := New(cfg, slog.New(slog.DiscardHandler))
+	c := New(cfg, memory{}, slog.New(slog.DiscardHandler))
 	c.pause = time.Millisecond
 	return c, s
 }
@@ -221,6 +244,77 @@ func TestSend(t *testing.T) {
 	}
 }
 
+const connected = `{"webhooks":[{"url":"http://api/webhooks/waha","events":["message","poll.vote","poll.vote.failed"],"hmac":{"key":"` + secret + `"}}]}`
+
+var ask = service.Message{Title: "🧾 Toko *A*", Text: "kode K7Q", Question: "K7Q ini apa?", Hint: "Balas 1",
+	Buttons: [][]service.Button{{{Label: "Masuk", Data: "doc|1|income"}, {Label: "Keluar", Data: "doc|1|expense"}}, {{Label: "Buang", Data: "doc|1|discard"}}}}
+
+func TestPoll(t *testing.T) {
+	c, s := setup(t)
+	text := func() string {
+		var sent struct{ Text string }
+		_ = json.Unmarshal([]byte(s.calls["POST /api/sendText"]), &sent)
+		return sent.Text
+	}
+	send := func() {
+		t.Helper()
+		if err := c.Send(t.Context(), "628", ask); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Votes would not arrive: no poll.
+	s.config = strings.Replace(connected, `,"poll.vote"`, "", 1)
+	send()
+	if s.count["POST /api/sendPoll"] != 0 || text() != "*🧾 Toko A*\nkode K7Q\n\nK7Q ini apa?\nBalas 1" {
+		t.Fatalf("%q", text())
+	}
+	// The poll cannot be sent: ask by text.
+	s.config = connected
+	send()
+	if s.count["POST /api/sendPoll"] != 1 || text() != "K7Q ini apa?\nBalas 1" {
+		t.Fatalf("%q", text())
+	}
+	s.poll = `{"id":"true_628@c.us_3EB0AA"}`
+	send()
+	var sent struct {
+		ChatID string
+		Poll   struct {
+			Name            string
+			Options         []string
+			MultipleAnswers bool
+		}
+	}
+	_ = json.Unmarshal([]byte(s.calls["POST /api/sendPoll"]), &sent)
+	if p := sent.Poll; text() != "*🧾 Toko A*\nkode K7Q" || sent.ChatID != "628@c.us" || p.Name != "K7Q ini apa?" || strings.Join(p.Options, ",") != "Masuk,Keluar,Buang" || p.MultipleAnswers {
+		t.Fatalf("%q %+v", text(), sent)
+	}
+
+	vote := func(event, poll, from, me, selected string) string {
+		return fmt.Sprintf(`{"event":%q,"session":"my bot","payload":{"vote":{"id":"false_999@lid_3B81","from":%q,"fromMe":%s,"to":null,"participant":null,"selectedOptions":%s,"timestamp":1},"poll":{"id":%q,"to":"999@lid","from":"me","fromMe":true},"_data":{}}}`,
+			event, from, me, selected, poll)
+	}
+	const mine = "true_999@lid_3EB0AA" // the same poll, now with the hidden id
+	for name, x := range map[string]struct{ body, button string }{
+		"vote":       {vote("poll.vote", mine, "999@lid", "false", `["Keluar"]`), "doc|1|expense"},
+		"unreadable": {vote("poll.vote.failed", mine, "999@lid", "false", `[]`), service.ButtonUnread},
+		"odd option": {vote("poll.vote", mine, "999@lid", "false", `["?"]`), service.ButtonUnread},
+		"taken back": {vote("poll.vote", mine, "999@lid", "false", `[]`), ""},
+		"other poll": {vote("poll.vote", "true_999@lid_3EB0BB", "999@lid", "false", `["Keluar"]`), ""},
+		"other fail": {vote("poll.vote.failed", "true_999@lid_3EB0BB", "999@lid", "false", `[]`), ""},
+		"own":        {vote("poll.vote", mine, "999@lid", "true", `["Keluar"]`), ""},
+		"group":      {vote("poll.vote", mine, "1-2@g.us", "false", `["Keluar"]`), ""},
+	} {
+		code, got := hook(t, c, x.body, sign(x.body, secret))
+		if code != http.StatusOK || (len(got) == 1) != (x.button != "") {
+			t.Errorf("%s: %d, %+v", name, code, got)
+			continue
+		}
+		if x.button != "" && (got[0].Button != x.button || got[0].SenderID != "6281234567890" || got[0].ChatID != "6281234567890" || got[0].MessageID != "false_999@lid_3B81") {
+			t.Errorf("%s: %+v", name, got[0])
+		}
+	}
+}
+
 func TestSession(t *testing.T) {
 	c, s := setup(t)
 	if err := c.State(t.Context()); err != nil {
@@ -238,6 +332,10 @@ func TestSession(t *testing.T) {
 	s.config = `{"debug":true,"proxy":{"server":"p:1"},"webhooks":[{"url":"http://n8n/hook","events":["message","session.status"],"hmac":null,"retries":{"attempts":3}},{"url":"http://api/webhooks/waha","events":["message"],"hmac":{"key":"an old key"}}]}`
 	if u, err := c.Webhook(t.Context()); u != "" || err != nil {
 		t.Fatalf("a wrong key counts as connected: %q %v", u, err)
+	}
+	s.config = strings.Replace(s.config, "an old key", secret, 1)
+	if u, err := c.Webhook(t.Context()); u != "" || err != nil {
+		t.Fatalf("connected without votes: %q %v", u, err)
 	}
 	if err := c.ConnectWebhook(t.Context()); err != nil {
 		t.Fatal(err)

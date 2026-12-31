@@ -51,7 +51,7 @@ Uses [WAHA](https://waha.devlike.pro).
 
 1. In the WAHA dashboard, make a session (or use `default`) and scan its QR with the bot's number.
 2. Set `WAHA_URL`, `WAHA_API_KEY` and `WAHA_WEBHOOK_SECRET`, and restart SlipLedger. WAHA must be able to reach `WAHA_WEBHOOK_URL`.
-3. In the panel, open **Bot & whitelist** and press **Arahkan pesan ke sini** (Send messages here). This adds SlipLedger to the session's webhooks; the others stay. WAHA restarts the session, which takes a few seconds.
+3. In the panel, open **Bot & whitelist** and press **Arahkan pesan ke sini** (Send messages here). This adds SlipLedger to the session's webhooks, for messages and poll votes; the others stay. WAHA restarts the session, which takes a few seconds.
 
 Don't also point WAHA's global `WHATSAPP_HOOK_URL` at SlipLedger. Keep WAHA's media storage on `LOCAL` (the default) or PostgreSQL, not S3.
 

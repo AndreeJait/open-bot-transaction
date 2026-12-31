@@ -91,7 +91,7 @@ type button struct {
 
 // Send implements chat.Sender.
 func (b *Bot) Send(ctx context.Context, chatID string, m service.Message) error {
-	in := map[string]any{"chat_id": chatID, "text": chat.Cut(m.Text, 4000), "link_preview_options": map[string]bool{"is_disabled": true}}
+	in := map[string]any{"chat_id": chatID, "text": chat.Cut(m.Body(), 4000), "link_preview_options": map[string]bool{"is_disabled": true}}
 	if len(m.Buttons) > 0 {
 		rows := make([][]button, len(m.Buttons))
 		for i, row := range m.Buttons {

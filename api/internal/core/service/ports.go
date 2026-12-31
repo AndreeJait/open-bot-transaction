@@ -210,10 +210,29 @@ type Button struct{ Label, Data string }
 // Message is what the bot says. Hint tells how to answer by text; channels
 // that show Buttons leave it out.
 type Message struct {
-	Text    string
-	Hint    string
-	Buttons [][]Button
+	Title    string // the first line, or ""
+	Text     string
+	Question string // what the Buttons answer, or "". It also makes sense alone, as a poll
+	Hint     string
+	Buttons  [][]Button
 }
+
+// Body is the whole message without the hint.
+func (m Message) Body() string {
+	s := m.Title
+	if s != "" && m.Text != "" {
+		s += "\n"
+	}
+	s += m.Text
+	if m.Question != "" {
+		s += "\n\n" + m.Question
+	}
+	return s
+}
+
+// ButtonUnread is the [Inbound.Button] of an answer that did not arrive in
+// readable form.
+const ButtonUnread = "unread"
 
 // Messenger sends bot messages.
 type Messenger interface {

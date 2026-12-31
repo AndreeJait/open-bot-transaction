@@ -123,7 +123,7 @@ func run(ctx context.Context) error {
 		if err := cfg.WAHA.Validate(); err != nil {
 			return err
 		}
-		wa = waha.New(cfg.WAHA, log)
+		wa = waha.New(cfg.WAHA, store, log)
 		router[domain.WhatsApp], channels.WhatsApp = wa, wa
 	}
 	var tg *telegram.Bot

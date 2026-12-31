@@ -63,9 +63,29 @@ func (c Config) Validate() error {
 	return nil
 }
 
+// webhookEvents are what the session has to send here. Without the votes the
+// bot asks by text.
+var webhookEvents = []string{"message", eventVote, eventVoteFailed}
+
+const (
+	eventVote = "poll.vote"
+	// eventVoteFailed is a vote that WAHA could not decrypt.
+	eventVoteFailed = "poll.vote.failed"
+)
+
+// Polls remembers the polls the bot sent. A vote names only the poll and
+// the chosen text, and may come after a restart.
+type Polls interface {
+	// SavePoll keeps what each option of a poll stands for.
+	SavePoll(ctx context.Context, id string, options map[string]string, now time.Time) error
+	// Poll returns domain.ErrNotFound for polls that are not the bot's.
+	Poll(ctx context.Context, id string) (map[string]string, error)
+}
+
 // Client talks to the WAHA API and receives its webhook.
 type Client struct {
 	cfg    Config
+	polls  Polls
 	http   *http.Client
 	handle chat.Handler
 	log    *slog.Logger
@@ -76,12 +96,12 @@ type Client struct {
 }
 
 // New returns a client. Call SetHandler before serving the webhook.
-func New(cfg Config, log *slog.Logger) *Client {
+func New(cfg Config, polls Polls, log *slog.Logger) *Client {
 	cfg.URL = strings.TrimRight(cfg.URL, "/")
 	if cfg.Session == "" {
 		cfg.Session = "default"
 	}
-	return &Client{cfg: cfg, http: &http.Client{Timeout: 45 * time.Second}, log: log, slots: make(chan struct{}, 8), pause: time.Second}
+	return &Client{cfg: cfg, polls: polls, http: &http.Client{Timeout: 45 * time.Second}, log: log, slots: make(chan struct{}, 8), pause: time.Second}
 }
 
 // SetHandler sets what answers incoming messages.
@@ -142,17 +162,75 @@ func (c *Client) call(ctx context.Context, method, path string, in, out any) err
 }
 
 // Send implements chat.Sender. WhatsApp shows no reliable buttons for
-// linked devices, so the hint tells what to type.
+// linked devices, so a question is a poll. If that is not possible, the hint
+// tells what to type. Typing works with a poll, too.
 func (c *Client) Send(ctx context.Context, chatID string, m service.Message) error {
-	text := m.Text
-	if m.Hint != "" {
-		text += "\n" + m.Hint
-	}
 	if !strings.Contains(chatID, "@") {
 		chatID += "@c.us" // a phone number
 	}
+	if m.Title != "" {
+		m.Title = "*" + strings.TrimSpace(strings.ReplaceAll(m.Title, "*", "")) + "*" // bold
+	}
+	if m.Question == "" || len(m.Buttons) == 0 || !c.votesArrive(ctx) {
+		return c.sendText(ctx, chatID, withHint(m.Body(), m.Hint))
+	}
+	question := m.Question
+	m.Question = ""
+	if err := c.sendText(ctx, chatID, m.Body()); err != nil {
+		return err
+	}
+	if err := c.sendPoll(ctx, chatID, question, m.Buttons); err != nil {
+		c.log.WarnContext(ctx, "send poll, asking by text", "err", err)
+		return c.sendText(ctx, chatID, withHint(question, m.Hint))
+	}
+	return nil
+}
+
+func withHint(text, hint string) string {
+	if hint == "" {
+		return text
+	}
+	return text + "\n" + hint
+}
+
+func (c *Client) sendText(ctx context.Context, chatID, text string) error {
 	return c.call(ctx, http.MethodPost, "/api/sendText", map[string]any{"session": c.cfg.Session, "chatId": chatID, "text": text, "linkPreview": false}, nil)
 }
+
+// votesArrive reports whether WAHA sends votes here. A poll whose votes go
+// nowhere would leave the person waiting.
+func (c *Client) votesArrive(ctx context.Context) bool {
+	u, err := c.Webhook(ctx)
+	return err == nil && u != ""
+}
+
+func (c *Client) sendPoll(ctx context.Context, chatID, question string, rows [][]service.Button) error {
+	var names []string
+	options := map[string]string{}
+	for _, row := range rows {
+		for _, b := range row {
+			names = append(names, b.Label)
+			options[b.Label] = b.Data
+		}
+	}
+	var sent struct {
+		ID string `json:"id"`
+	}
+	err := c.call(ctx, http.MethodPost, "/api/sendPoll", map[string]any{"session": c.cfg.Session, "chatId": chatID,
+		"poll": map[string]any{"name": chat.Cut(question, 250), "options": names, "multipleAnswers": false}}, &sent)
+	if err != nil {
+		return err
+	}
+	id := messageKey(sent.ID)
+	if id == "" {
+		return errors.New("waha: the poll has no id")
+	}
+	return c.polls.SavePoll(ctx, id, options, time.Now().UTC())
+}
+
+// messageKey is WhatsApp's own id in "true_628…@c.us_3EB0…". The chat in the
+// middle is a phone number when sending, but a hidden id in a vote.
+func messageKey(id string) string { return id[strings.LastIndex(id, "_")+1:] }
 
 // session is GET /api/sessions/{name}. Config stays as it came, so writing
 // it back loses nothing this code does not know.
@@ -201,7 +279,7 @@ func (s session) webhooks() (list []json.RawMessage, err error) {
 	return list, err
 }
 
-// Webhook returns this API's URL if the session sends its messages here
+// Webhook returns this API's URL if the session sends messages and votes here
 // with the right signature, else "".
 func (c *Client) Webhook(ctx context.Context) (string, error) {
 	s, err := c.session(ctx)
@@ -214,12 +292,16 @@ func (c *Client) Webhook(ctx context.Context) (string, error) {
 	}
 	for _, raw := range list {
 		var w webhook
-		if json.Unmarshal(raw, &w) == nil && w.URL == c.cfg.WebhookURL && slices.Contains(w.Events, "message") &&
+		if json.Unmarshal(raw, &w) == nil && w.URL == c.cfg.WebhookURL && hasAll(w.Events, webhookEvents) &&
 			w.HMAC != nil && w.HMAC.Key == c.cfg.WebhookSecret {
 			return w.URL, nil
 		}
 	}
 	return "", nil
+}
+
+func hasAll(have, want []string) bool {
+	return !slices.ContainsFunc(want, func(e string) bool { return !slices.Contains(have, e) })
 }
 
 // WantWebhook is the URL ConnectWebhook sets.
@@ -243,7 +325,7 @@ func (c *Client) ConnectWebhook(ctx context.Context) error {
 		var w webhook
 		return json.Unmarshal(raw, &w) == nil && w.URL == c.cfg.WebhookURL
 	})
-	own, err := json.Marshal(map[string]any{"url": c.cfg.WebhookURL, "events": []string{"message"}, "hmac": map[string]string{"key": c.cfg.WebhookSecret}})
+	own, err := json.Marshal(map[string]any{"url": c.cfg.WebhookURL, "events": webhookEvents, "hmac": map[string]string{"key": c.cfg.WebhookSecret}})
 	if err != nil {
 		return err
 	}
@@ -301,7 +383,14 @@ func (c *Client) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusOK)
-	if head.Event != "message" || head.Session != c.cfg.Session {
+	if head.Session != c.cfg.Session {
+		return
+	}
+	if head.Event == eventVote || head.Event == eventVoteFailed {
+		c.vote(r.Context(), raw)
+		return
+	}
+	if head.Event != "message" {
 		return
 	}
 	var e event
@@ -313,21 +402,85 @@ func (c *Client) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ctx := context.WithoutCancel(r.Context())
+	c.later(r.Context(), func(ctx context.Context) { c.answer(ctx, in, e.Payload.From) })
+}
+
+// later runs f after the webhook was answered.
+func (c *Client) later(ctx context.Context, f func(context.Context)) {
+	ctx = context.WithoutCancel(ctx)
 	c.wg.Go(func() {
 		c.slots <- struct{}{}
 		defer func() { <-c.slots }()
 		ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 		defer cancel()
-		in.SenderID = c.sender(ctx, e.Payload.From)
-		in.ChatID = in.SenderID
-		if strings.HasPrefix(in.SenderID, "lid:") {
-			in.ChatID = e.Payload.From
-		}
-		if err := c.handle(ctx, in); err != nil {
-			c.log.ErrorContext(ctx, "whatsapp message", "id", in.MessageID, "err", err)
-		}
+		f(ctx)
 	})
+}
+
+// answer finds out who wrote from this chat and hands the message on.
+func (c *Client) answer(ctx context.Context, in service.Inbound, from string) {
+	in.SenderID = c.sender(ctx, from)
+	in.ChatID = in.SenderID
+	if strings.HasPrefix(in.SenderID, "lid:") {
+		in.ChatID = from
+	}
+	if err := c.handle(ctx, in); err != nil {
+		c.log.ErrorContext(ctx, "whatsapp message", "id", in.MessageID, "err", err)
+	}
+}
+
+type voteEvent struct {
+	Event   string `json:"event"`
+	Payload struct {
+		Vote struct {
+			ID       string   `json:"id"`
+			From     string   `json:"from"`
+			FromMe   bool     `json:"fromMe"`
+			Selected []string `json:"selectedOptions"`
+		} `json:"vote"`
+		Poll struct {
+			ID string `json:"id"`
+		} `json:"poll"`
+	} `json:"payload"`
+}
+
+// vote turns a vote on one of the bot's polls into the button it stands for.
+// The session sends the votes of all polls of this number; others are
+// ignored, and so is taking a vote back.
+func (c *Client) vote(ctx context.Context, raw []byte) {
+	var e voteEvent
+	if err := json.Unmarshal(raw, &e); err != nil {
+		c.log.ErrorContext(ctx, "whatsapp vote has an unknown shape", "err", err)
+		return
+	}
+	v, key := e.Payload.Vote, messageKey(e.Payload.Poll.ID)
+	if v.ID == "" || v.FromMe || key == "" || !private(v.From) {
+		return
+	}
+	if e.Event == eventVote && len(v.Selected) == 0 {
+		return
+	}
+	c.later(ctx, func(ctx context.Context) {
+		options, err := c.polls.Poll(ctx, key)
+		if errors.Is(err, domain.ErrNotFound) {
+			return
+		}
+		if err != nil {
+			c.log.ErrorContext(ctx, "whatsapp vote", "id", v.ID, "err", err)
+			return
+		}
+		in := service.Inbound{Channel: domain.WhatsApp, MessageID: v.ID, Button: service.ButtonUnread}
+		if len(v.Selected) == 1 && options[v.Selected[0]] != "" {
+			in.Button = options[v.Selected[0]]
+		}
+		c.answer(ctx, in, v.From)
+	})
+}
+
+// private reports whether a chat is with one person.
+func private(from string) bool {
+	user, server, _ := strings.Cut(from, "@")
+	return user != "" && (server == "c.us" || server == "s.whatsapp.net" || server == "lid")
 }
 
 // Wait returns when the messages being answered are done.
@@ -346,8 +499,7 @@ func (c *Client) Wait(ctx context.Context) error {
 // what the bot ignores: its own messages, groups, channels, status updates,
 // stickers, reactions and old messages.
 func (c *Client) inbound(m message, now time.Time) (in service.Inbound, ok bool) {
-	user, server, _ := strings.Cut(m.From, "@")
-	if m.ID == "" || m.FromMe || user == "" || server != "c.us" && server != "s.whatsapp.net" && server != "lid" {
+	if m.ID == "" || m.FromMe || !private(m.From) {
 		return in, false
 	}
 	if now.Sub(time.Unix(int64(m.Timestamp), 0)) > maxAge {

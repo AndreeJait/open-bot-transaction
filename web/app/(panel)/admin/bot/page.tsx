@@ -44,7 +44,7 @@ export default function Bot() {
       </table></section>}
       <section className="part"><h2>{t("Koneksi")}</h2><table className="list"><tbody>{channels?.items.map(c => (
         <tr key={c.name}><td><strong>{t(titles[c.name])}</strong></td><td>{!c.configured ? t("Belum diatur di server") : c.connected ? t("Tersambung") : t("Tidak tersambung")}{c.configured && !c.connected && c.detail && <div className="small muted">{c.detail}</div>}
-          {c.connected && c.want_webhook && c.webhook !== c.want_webhook && <div className="small">{t("Pesan masuk belum diarahkan ke SlipLedger.")}</div>}</td>
+          {c.connected && c.want_webhook && c.webhook !== c.want_webhook && <div className="small">{t("Pesan masuk atau jawaban polling belum diarahkan ke SlipLedger.")}</div>}</td>
           <td className="num">{c.connected && c.want_webhook && c.webhook !== c.want_webhook && <button className="btn" onClick={() => setWebhook(c)}>{t("Arahkan pesan ke sini")}</button>}</td></tr>))}</tbody></table></section>
       {editing && <Editor value={editing} users={users?.items ?? []} books={books?.items ?? []} onClose={() => setEditing(null)} onSaved={refresh} />}
       {deleting && <Dialog title={t("Hapus kontak ini?")} submit={t("Hapus")} onClose={() => setDeleting(null)} onSubmit={async () => { await api("DELETE", `/admin/contacts/${deleting.id}`); await refresh(); }}>

@@ -340,10 +340,30 @@ func (s *Store) ClaimMessage(ctx context.Context, ch domain.Channel, id string, 
 	return n == 1, check(err, "pesan")
 }
 
+// SavePoll implements waha.Polls.
+func (s *Store) SavePoll(ctx context.Context, id string, options map[string]string, now time.Time) error {
+	raw, err := json.Marshal(options)
+	if err != nil {
+		return err
+	}
+	return check(s.q(ctx).SavePoll(ctx, sqlcgen.SavePollParams{ID: id, Options: raw, CreatedAt: now}), "polling")
+}
+
+// Poll implements waha.Polls.
+func (s *Store) Poll(ctx context.Context, id string) (map[string]string, error) {
+	raw, err := s.q(ctx).GetPoll(ctx, id)
+	if err != nil {
+		return nil, check(err, "polling")
+	}
+	var options map[string]string
+	return options, json.Unmarshal(raw, &options)
+}
+
 // CleanUp implements service.ContactRepository.
 func (s *Store) CleanUp(ctx context.Context, now time.Time) error {
 	return errors.Join(
 		check(s.q(ctx).DeleteExpiredSessions(ctx, now), "sesi"),
 		check(s.q(ctx).DeleteOldMessages(ctx, now.AddDate(0, 0, -14)), "pesan"),
+		check(s.q(ctx).DeleteOldPolls(ctx, now.AddDate(0, 0, -90)), "polling"),
 	)
 }

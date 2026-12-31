@@ -124,10 +124,10 @@ func (a *Assistant) Handle(ctx context.Context, in Inbound) (err error) {
 			msg = Message{Text: user.Language.T("Maaf, ada gangguan. Coba kirim lagi sebentar lagi.")}
 		}
 	}
-	if msg.Text == "" {
+	if msg.Body() == "" {
 		return err
 	}
-	t.remember(in.Text, msg.Text)
+	t.remember(in.Text, msg.Body())
 	return errors.Join(err, a.bot.Send(ctx, in.Channel, in.ChatID, msg))
 }
 
@@ -238,6 +238,10 @@ func (t *turn) image(ctx context.Context) (Message, error) {
 func (t *turn) button(ctx context.Context) (Message, error) {
 	parts := strings.Split(t.in.Button, "|")
 	switch {
+	case t.in.Button == ButtonUnread:
+		m, err := t.listPending(ctx)
+		m.Text = t.lang.T("Pilihanmu di polling tidak terbaca.") + "\n\n" + m.Text
+		return m, err
 	case len(parts) == 3 && parts[0] == "doc":
 		return t.decideDocument(ctx, parts[1], answer{Kind: domain.Kind(parts[2]), Discard: parts[2] == "discard"})
 	case len(parts) == 3 && parts[0] == "draft":
@@ -508,7 +512,8 @@ func (t *turn) undo(ctx context.Context, id string) (Message, error) {
 		if err != nil {
 			return m, err
 		}
-		m.Text += "\n\n" + t.lang.T("Dokumennya (%s) menunggu jawaban lagi: pemasukan atau pengeluaran?", d.Code)
+		m.Text += "\n\n" + t.lang.T("Dokumennya (%s) menunggu jawaban lagi.", d.Code)
+		m.Question = question(t.lang, d.Code, documentAmount(d.Reading))
 		m.Hint = t.lang.T("Balas 1 = pemasukan, 2 = pengeluaran, 3 = buang.")
 		m.Buttons = questionButtons(t.lang, "doc|"+d.ID)
 	}

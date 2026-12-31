@@ -112,6 +112,12 @@ type Member struct {
 	CreatedAt   time.Time
 }
 
+type Poll struct {
+	ID        string
+	Options   []byte
+	CreatedAt time.Time
+}
+
 type Session struct {
 	TokenHash string
 	UserID    string
